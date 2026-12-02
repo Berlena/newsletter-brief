@@ -39,6 +39,11 @@ ALLOWED_PUBLIC_HOSTS = {
     "docs.ollama.com",
     "lmstudio.ai",
     "en.wikipedia.org",
+    "openrouter.ai",
+    "huggingface.co",
+    "lmarena.ai",
+    "artificialanalysis.ai",
+    "lenaschaefer.me",
 }
 _EXAMPLE_EMAIL_DOMAINS = {"example", "example.com", "example.org", "example.net"}
 
