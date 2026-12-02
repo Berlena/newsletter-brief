@@ -3,9 +3,9 @@
 **One rule if you let a model summarize your newsletters: a link only makes it into
 the summary if it was actually in the source. Anything else gets rejected.**
 
-I'd rather miss a story than read one the model made up. This repo is a small,
-runnable version of the morning brief I built for myself in June 2026. The
-checked-in demo uses fictional newsletters, so you can see how that rule works.
+I'd rather miss a story than read one the model made up. This repo is a small
+runnable morning brief. The checked-in demo uses fictional newsletters, so you
+can see how that rule works.
 You can also point the same program at your own mailbox.
 
 [Live synthetic demo](https://berlena.github.io/newsletter-brief/) ·
@@ -181,9 +181,11 @@ export NEWSLETTER_BRIEF_MAILBOX_PASSWORD="the-app-password"
 python -m newsletter_brief run --config config.toml
 ```
 
-The page is one HTML file. Headlines are listed, sections and events open and
-close in the browser, and it does not need a network connection after it has
-been written.
+The page is one HTML file, one column. Facts are numbered. Story cards are
+open. Markets stays on one line until you open it. Events still open and
+close. The type is Lena Air, then Arial and Helvetica. If Lena Air does not load,
+Arial is used. The colors are navy, slate blue, paper, and sage. The file
+does not need a network connection after it has been written.
 
 ![A synthetic own-inbox brief: numbered facts, open story cards, a model list from fixture data, and sample figures behind a markets line](docs/own-inbox-example.png)
 
@@ -317,12 +319,11 @@ days = "sun"
 ```
 
 With the days above, Monday to Friday opens the six weekday folders. Saturday
-opens Weekend. Sunday opens Read Longer. The day is the computer's local day.
-Section names can be anything. They are shown in this order, and the soft
-pill colors repeat if you add more.
-
-On a weekday the longform folder is not opened. On Saturday the AI folder is
-not opened. The day is the computer's local day.
+opens Weekend, and that folder looks back 48 hours. Sunday opens Read Longer,
+and that folder looks back 72 hours. A folder with no day filter opens every
+day. `weekend` means Saturday and Sunday. The day is the computer's local day.
+Section names can be anything. They are shown in this order. The pill colors
+repeat if you add more.
 
 ## RSS and Atom feeds
 
@@ -487,12 +488,15 @@ mail, does not call the provider.
 - Model Mania is off unless `model_mania.enabled` is true. It lists models
   added to a public catalog in the last `window_hours` (default 60), at most
   six. Name, maker, context length and price per million tokens come from
-  that catalog. An optional open-weight list can be added with a minimum
-  like count and a maximum age. The summary may add one sentence per model,
-  and only when that sentence cites a link that was handed to it. A
-  comparison has to say who claims it. Leaderboard links are to LMArena and
-  Artificial Analysis. The block does not quote scores. A failed fetch is a
-  log warning and no block.
+  that catalog. A `:batch` or `:free` id is the same model, not a second row,
+  so it does not use up the six slots. Models whose output is audio or image
+  are left out. An optional open-weight list fills any slots that are left,
+  with a minimum like count and a maximum age. The summary may add one
+  sentence per model, and only when that sentence cites a link for that
+  model, or LMArena, or Artificial Analysis. A link that belongs to a
+  different model is dropped. A comparison has to say who claims it.
+  The block does not quote scores. A failed fetch is a log warning and no
+  block.
 - The page is one file for one person. It is not a hosted service.
 - The synthetic demo refuses anything that is not marked synthetic. A real
   run reads the mailbox at the moment you run it and does not write that

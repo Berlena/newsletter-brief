@@ -36,6 +36,20 @@
     "gated": true
   },
   {
+    "id": "example-lab/horn",
+    "likes": 500,
+    "pipeline_tag": "text-to-audio",
+    "createdAt": "2026-11-18T00:00:00.000Z",
+    "gated": false
+  },
+  {
+    "id": "example-lab/painter",
+    "likes": 500,
+    "pipeline_tag": "text-to-image",
+    "createdAt": "2026-11-18T00:00:00.000Z",
+    "gated": false
+  },
+  {
     "id": "example-lab/embed-text",
     "likes": 400,
     "pipeline_tag": "text-generation",

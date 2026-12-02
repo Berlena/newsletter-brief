@@ -1,6 +1,64 @@
 {
   "data": [
     {
+      "id": "example-lab/voice",
+      "name": "Voice",
+      "created": 1795002000,
+      "context_length": 8000,
+      "architecture": {"modality": "text->audio", "output_modalities": ["audio"]},
+      "pricing": {"prompt": "0.000002", "completion": "0.000002"}
+    },
+    {
+      "id": "example-lab/painter",
+      "name": "Painter",
+      "created": 1795001000,
+      "context_length": 8000,
+      "architecture": {"modality": "text->image", "output_modalities": ["image"]},
+      "pricing": {"prompt": "0.000002", "completion": "0.000002"}
+    },
+    {
+      "id": "example-lab/narrator",
+      "name": "Narrator",
+      "created": 1795000000,
+      "context_length": 8000,
+      "architecture": {"modality": "text+image->text+audio", "output_modalities": ["text", "audio"]},
+      "pricing": {"prompt": "0.000002", "completion": "0.000002"}
+    },
+    {
+      "id": "example-lab/horn",
+      "name": "Horn",
+      "created": 1794999900,
+      "context_length": 4000,
+      "architecture": {"modality": "text->audio"},
+      "pricing": {"prompt": "0.000001", "completion": "0.000001"}
+    },
+    {
+      "id": "example-lab/cedar-large:batch",
+      "name": "Cedar Large (batch)",
+      "created": 1794999600,
+      "context_length": 128000,
+      "description": "A batch endpoint for the same model.",
+      "architecture": {"modality": "text->text", "output_modalities": ["text"]},
+      "pricing": {"prompt": "0.0000015", "completion": "0.0000075"},
+      "hugging_face_id": "example-lab/cedar-large"
+    },
+    {
+      "id": "example-lab/cedar-large:free",
+      "name": "Cedar Large (free)",
+      "created": 1794999000,
+      "context_length": 128000,
+      "architecture": {"modality": "text->text", "output_modalities": ["text"]},
+      "pricing": {"prompt": "0", "completion": "0"}
+    },
+    {
+      "id": "example-lab/pine-mid:batch",
+      "name": "Pine Mid (batch)",
+      "created": 1794998000,
+      "context_length": 64000,
+      "architecture": {"modality": "text->text"},
+      "pricing": {"prompt": "0.0000005", "completion": "0.000001"}
+    },
+    {
       "id": "example-lab/cedar-large",
       "name": "Cedar Large",
       "created": 1794996000,
@@ -17,7 +75,8 @@
       "context_length": 64000,
       "description": "A mid-size text model.",
       "architecture": {"modality": "text->text"},
-      "pricing": {"prompt": "0.000001", "completion": "0.000002"}
+      "pricing": {"prompt": "0.000001", "completion": "0.000002"},
+      "hugging_face_id": "example-lab/pine-mid"
     },
     {
       "id": "example-lab/birch",

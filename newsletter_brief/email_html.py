@@ -14,9 +14,14 @@ from urllib.parse import urlsplit
 from newsletter_brief.model_mania import ARTIFICIAL_ANALYSIS_URL, LMARENA_URL
 from newsletter_brief.models import Brief, Figure, ModelRelease, Story
 from newsletter_brief.presentation import (
+    DARK,
     FACTS_PILL,
+    HEADER_BAR,
+    LIGHT,
     MARKETS_PILL,
     MODELS_PILL,
+    NUMBER_BG,
+    NUMBER_FG,
     STORY_PILL,
     emphasize,
     figures_line,
@@ -25,47 +30,60 @@ from newsletter_brief.presentation import (
 )
 from newsletter_brief.renderer import _EXAMPLE_FIGURES
 
-_FONT = "Inter,Helvetica,Arial,sans-serif"
-_PAPER = "#fffcf6"
-_INK = "#32121f"
-_MUTED = "#6b5a60"
-_WINE = "#4a1028"
-_LIME = "#d0e79b"
-_CLAY = "#8f513e"
-_LINE = "#cabdb8"
-_WARM = "#f4f0e6"
+# Lena Air first. Mail clients that cannot load it use the faces after it.
+_FONT = "'Lena Air',Arial,Helvetica,sans-serif"
+_PAPER = LIGHT["paper"]
+_INK = LIGHT["ink"]
+_MUTED = LIGHT["muted"]
+_WINE = LIGHT["wine"]
+_CLAY = LIGHT["clay"]
+_LINE = LIGHT["line"]
+_WARM = LIGHT["warm"]
 
-_HEAD_CSS = """
-body, table, td, a, p, li, h1, h2, h3 { -webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%; }
-table, td { mso-table-lspace: 0pt; mso-table-rspace: 0pt; }
-body { margin: 0; padding: 0; background: #fffcf6; }
-a { color: #8f513e; }
-details > summary { cursor: pointer; }
-details.markets-details > summary .sum-label { display: inline !important; }
-details.markets-details + .markets-compact { display: none !important; }
-details.markets-details[open] .markets-full {
+_HEAD_CSS = f"""
+body, table, td, a, p, li, h1, h2, h3 {{ -webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%; }}
+table, td {{ mso-table-lspace: 0pt; mso-table-rspace: 0pt; }}
+body {{ margin: 0; padding: 0; background: {_PAPER}; }}
+a {{ color: {_CLAY}; }}
+details > summary {{ cursor: pointer; }}
+details.markets-details > summary .sum-label {{ display: inline !important; }}
+details.markets-details + .markets-compact {{ display: none !important; }}
+details.markets-details[open] .markets-full {{
   display: block !important;
   max-height: none !important;
   overflow: visible !important;
-}
-@media only screen and (max-width: 620px) {
-  .wrapper { width: 100% !important; }
-  .pad { padding-left: 20px !important; padding-right: 20px !important; }
-}
-@media (prefers-color-scheme: dark) {
-  body, .paper { background: #1c1016 !important; }
-  .ink, .ink p, .ink td, .ink h1, .ink h2, .ink h3, .ink li { color: #f6efe8 !important; }
-  .wine { color: #f3d5e0 !important; }
-  .muted { color: #e7c9d2 !important; }
-  .num { background: #d0e79b !important; color: #4a1028 !important; }
-  .tint { background: #2a1a22 !important; }
-}
+}}
+@media only screen and (max-width: 620px) {{
+  .wrapper {{ width: 100% !important; }}
+  .pad {{ padding-left: 20px !important; padding-right: 20px !important; }}
+}}
+@media (prefers-color-scheme: dark) {{
+  body, .paper {{ background: {DARK["paper"]} !important; }}
+  .ink, .ink p, .ink td, .ink h1, .ink h2, .ink h3, .ink li {{ color: {DARK["ink"]} !important; }}
+  .wine, p.wine, span.wine, h1.wine, h3.wine {{ color: {DARK["wine"]} !important; }}
+  .muted {{ color: {DARK["muted"]} !important; }}
+  .label {{ color: {DARK["clay"]} !important; }}
+  a.link, a.link:link, a.link:visited {{ color: {DARK["clay"]} !important; }}
+  .num {{ background: {NUMBER_BG} !important; color: {NUMBER_FG} !important; }}
+  .tint {{ background: {DARK["remember-bg"]} !important; color: {DARK["ink"]} !important; }}
+}}
 """
 
 
 def _date_label(brief: Brief) -> str:
     day = brief.edition_date
     return f"{day:%A} {day.day} {day:%B %Y}"
+
+
+def _number(index: int) -> str:
+    """Sage circle. The dark-mode class sits on the circle, not the cell."""
+
+    return (
+        f'<td width="32" valign="top" style="width:32px;padding:0 8px 14px 0;">'
+        f'<div class="num" style="width:26px;height:26px;border-radius:13px;background:{NUMBER_BG};'
+        f"color:{NUMBER_FG};font-family:{_FONT};font-size:14px;font-weight:600;line-height:26px;"
+        f'text-align:center;">{index}</div></td>'
+    )
 
 
 def _pill(label: str, href: str, background: str, foreground: str) -> str:
@@ -90,12 +108,14 @@ def _context(story: Story) -> str:
     if story.context_source:
         url = escape(story.context_source, quote=True)
         host = escape(urlsplit(story.context_source).hostname or "source")
-        link = f' <a href="{url}" style="color:{_CLAY};text-decoration:underline;">{host}</a>'
+        link = (
+            f' <a class="link" href="{url}" style="color:{_CLAY};text-decoration:underline;">{host}</a>'
+        )
     return (
         '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">'
-        "<tr><td class=\"tint\" style=\"padding:10px 12px;background:#f4f0e6;"
-        f"font-family:{_FONT};font-size:14px;line-height:1.45;color:{_INK};\">"
-        f'<b style="font-weight:600;color:{_WINE};">Context.</b> '
+        "<tr><td class=\"tint\" style=\"padding:10px 12px;background:"
+        f"{_WARM};font-family:{_FONT};font-size:14px;line-height:1.45;color:{_INK};\">"
+        f'<b class="label" style="font-weight:600;color:{_CLAY};">Context.</b> '
         f"{emphasize(story.context, email=True)}{link}"
         "</td></tr></table>"
     )
@@ -106,7 +126,7 @@ def _reactions(story: Story) -> str:
         return ""
     return (
         f'<p style="margin:8px 0 0 0;font-family:{_FONT};font-size:16px;line-height:1.5;color:{_INK};">'
-        f'<b style="font-weight:600;color:{_CLAY};">Reactions.</b> '
+        f'<b class="label" style="font-weight:600;color:{_CLAY};">Reactions.</b> '
         f"{emphasize(story.reactions, email=True)}</p>"
     )
 
@@ -118,7 +138,7 @@ def _source(story: Story) -> str:
     label = escape(story.source_label) or "Source"
     return (
         f'<p style="margin:8px 0 0 0;font-family:{_FONT};font-size:16px;line-height:1.5;">'
-        f'<a href="{url}" style="color:{_CLAY};text-decoration:underline;">{label}</a></p>'
+        f'<a class="link" href="{url}" style="color:{_CLAY};text-decoration:underline;">{label}</a></p>'
     )
 
 
@@ -132,16 +152,16 @@ def _story(story: Story, *, rule: bool) -> str:
     return (
         f"{border}"
         f'<h3 class="wine" style="margin:0 0 10px 0;font-family:{_FONT};font-size:20px;'
-        f"line-height:1.35;font-weight:600;letter-spacing:-0.02em;color:{_WINE};\">"
+        f"line-height:1.35;font-weight:400;letter-spacing:-0.045em;color:{_WINE};\">"
         f"{emphasize(story.title, email=True)}</h3>"
         f'<p style="margin:0 0 10px 0;font-family:{_FONT};font-size:17px;line-height:1.55;color:{_INK};">'
         f"{emphasize(story.summary, email=True)}</p>"
         f"{_context(story)}"
         f'<p style="margin:10px 0 8px 0;font-family:{_FONT};font-size:17px;line-height:1.55;color:{_INK};">'
-        f'<b style="font-weight:600;color:{_CLAY};">Why it matters.</b> '
+        f'<b class="label" style="font-weight:600;color:{_CLAY};">Why it matters.</b> '
         f"{emphasize(story.why_it_matters, email=True)}</p>"
         f'<p style="margin:0 0 8px 0;font-family:{_FONT};font-size:17px;line-height:1.55;color:{_INK};">'
-        f'<b style="font-weight:600;color:{_CLAY};">Key fact.</b> '
+        f'<b class="label" style="font-weight:600;color:{_CLAY};">Key fact.</b> '
         f"{emphasize(story.key_fact, email=True)}</p>"
         f"{_reactions(story)}{_source(story)}"
     )
@@ -164,7 +184,7 @@ def _markets(figures: tuple[Figure, ...], note: str) -> str:
         when = escape(figure.as_of) if figure.as_of else "not fetched"
         if figure.source_url:
             source = (
-                f'<a href="{escape(figure.source_url, quote=True)}" '
+                f'<a class="link" href="{escape(figure.source_url, quote=True)}" '
                 f'style="color:{_CLAY};text-decoration:underline;">{escape(figure.source_name)}</a>'
             )
         else:
@@ -195,12 +215,12 @@ def _markets(figures: tuple[Figure, ...], note: str) -> str:
         f"{_heading('figures', 'Markets', background, foreground)}"
         '<details class="markets-details">'
         "<summary>"
-        f'<span class="sum-label" style="display:none;font-family:{_FONT};font-size:16px;'
+        f'<span class="sum-label wine" style="display:none;font-family:{_FONT};font-size:16px;'
         f"line-height:1.5;font-weight:600;color:{_WINE};\">{line}</span>"
         "</summary>"
         f'<div class="markets-full" style="display:none;max-height:0;overflow:hidden;">{grid}</div>'
         "</details>"
-        f'<p class="markets-compact" style="margin:0;font-family:{_FONT};font-size:16px;'
+        f'<p class="markets-compact wine" style="margin:0;font-family:{_FONT};font-size:16px;'
         f'line-height:1.5;font-weight:600;color:{_WINE};">{line}</p>'
     )
 
@@ -228,18 +248,15 @@ def _models(releases: tuple[ModelRelease, ...]) -> str:
             url = escape(release.note_source, quote=True)
             host = escape(urlsplit(release.note_source).hostname or "source")
             note = (
-                '<tr><td class="tint" style="padding:8px 10px;background:#f4f0e6;'
-                f"font-family:{_FONT};font-size:14px;line-height:1.45;color:{_INK};\">"
+                '<tr><td class="tint" style="padding:8px 10px;background:'
+                f"{_WARM};font-family:{_FONT};font-size:14px;line-height:1.45;color:{_INK};\">"
                 f"{emphasize(release.note, email=True)} "
-                f'<a href="{url}" style="color:{_CLAY};text-decoration:underline;">{host}</a>'
+                f'<a class="link" href="{url}" style="color:{_CLAY};text-decoration:underline;">{host}</a>'
                 "</td></tr>"
             )
         rows.append(
             "<tr>"
-            f'<td class="num" width="32" valign="top" style="width:32px;padding:0 8px 14px 0;">'
-            f'<div style="width:26px;height:26px;border-radius:13px;background:{_LIME};color:{_WINE};'
-            f"font-family:{_FONT};font-size:14px;font-weight:600;line-height:26px;text-align:center;\">"
-            f"{index}</div></td>"
+            f"{_number(index)}"
             f'<td valign="top" style="padding:0 0 14px 0;font-family:{_FONT};color:{_INK};">'
             f'<p class="wine" style="margin:0;font-size:18px;line-height:1.35;font-weight:600;color:{_WINE};">'
             f"{escape(release.name)}</p>"
@@ -261,9 +278,9 @@ def _models(releases: tuple[ModelRelease, ...]) -> str:
         f"{''.join(rows)}</table>"
         f'<p class="muted" style="margin:4px 0 0 0;font-family:{_FONT};font-size:14px;line-height:1.5;color:{_MUTED};">'
         "Compare them on "
-        f'<a href="{escape(LMARENA_URL, quote=True)}" style="color:{_CLAY};text-decoration:underline;">LMArena</a>'
+        f'<a class="link" href="{escape(LMARENA_URL, quote=True)}" style="color:{_CLAY};text-decoration:underline;">LMArena</a>'
         " and "
-        f'<a href="{escape(ARTIFICIAL_ANALYSIS_URL, quote=True)}" style="color:{_CLAY};text-decoration:underline;">Artificial Analysis</a>.'
+        f'<a class="link" href="{escape(ARTIFICIAL_ANALYSIS_URL, quote=True)}" style="color:{_CLAY};text-decoration:underline;">Artificial Analysis</a>.'
         "</p>"
     )
 
@@ -307,10 +324,7 @@ def render_email(brief: Brief) -> str:
     for index, line in enumerate(brief.top_lines, start=1):
         fact_rows.append(
             "<tr>"
-            f'<td class="num" width="32" valign="top" style="width:32px;padding:0 8px 14px 0;">'
-            f'<div style="width:26px;height:26px;border-radius:13px;background:{_LIME};color:{_WINE};'
-            f"font-family:{_FONT};font-size:14px;font-weight:600;line-height:26px;text-align:center;\">"
-            f"{index}</div></td>"
+            f"{_number(index)}"
             f'<td valign="top" style="padding:0 0 14px 0;font-family:{_FONT};font-size:17px;'
             f'line-height:1.5;color:{_INK};">{emphasize(line, email=True)}</td></tr>'
         )
@@ -329,7 +343,7 @@ def render_email(brief: Brief) -> str:
         why = (
             f"{_gap(8)}"
             f'<p style="margin:0;font-family:{_FONT};font-size:17px;line-height:1.55;color:{_INK};">'
-            f'<b style="font-weight:600;color:{_CLAY};">Why this matters.</b> '
+            f'<b class="label" style="font-weight:600;color:{_CLAY};">Why this matters.</b> '
             f"{emphasize(brief.why_this_matters, email=True)}</p>"
         )
     events = ""
@@ -342,7 +356,7 @@ def render_email(brief: Brief) -> str:
                     f'<p style="margin:0 0 8px 0;font-family:{_FONT};font-size:17px;line-height:1.45;color:{_INK};">'
                     f'<b style="font-weight:600;color:{_WINE};">{escape(event.title)}</b>'
                     f' · {escape(event.when)}<br>{emphasize(event.detail, email=True)} '
-                    f'<a href="{url}" style="color:{_CLAY};text-decoration:underline;">'
+                    f'<a class="link" href="{url}" style="color:{_CLAY};text-decoration:underline;">'
                     f"{escape(event.source_label)}</a></p>"
                 )
             event_body = "".join(blocks)
@@ -377,7 +391,7 @@ def render_email(brief: Brief) -> str:
         '<div style="display:none;max-height:0;overflow:hidden;mso-hide:all;">'
         f"{brief.read_time_minutes} min · {preheader}</div>\n"
         f'<table role="presentation" class="paper" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:{_PAPER};">\n'
-        "<tr><td height=\"8\" style=\"height:8px;background:#d0e79b;font-size:1px;line-height:8px;\">&nbsp;</td></tr>\n"
+        f"<tr><td height=\"8\" style=\"height:8px;background:{HEADER_BAR};font-size:1px;line-height:8px;\">&nbsp;</td></tr>\n"
         "<tr><td align=\"center\" style=\"padding:28px 16px 48px 16px;\">\n"
         f'<table role="presentation" class="wrapper" width="600" cellpadding="0" cellspacing="0" border="0" style="width:600px;max-width:600px;">\n'
         "<tr><td class=\"pad ink\" style=\"padding:0 28px;"
@@ -385,8 +399,8 @@ def render_email(brief: Brief) -> str:
         f"{demo_line}"
         f'<p class="muted" style="margin:0 0 6px 0;font-family:{_FONT};font-size:15px;line-height:1.5;color:{_MUTED};">'
         f"{escape(_date_label(brief))}</p>\n"
-        f'<h1 class="wine" style="margin:0 0 18px 0;font-family:{_FONT};font-size:32px;line-height:1.15;'
-        f"font-weight:600;letter-spacing:-0.03em;color:{_WINE};\">{escape(brief.title)}</h1>\n"
+        f'<h1 class="wine" style="margin:0 0 18px 0;font-family:{_FONT};font-size:32px;line-height:1.12;'
+        f"font-weight:400;letter-spacing:-0.045em;color:{_WINE};\">{escape(brief.title)}</h1>\n"
         f'<p style="margin:0 0 12px 0;font-family:{_FONT};font-size:17px;line-height:1.5;color:{_INK};">'
         f'<b style="font-weight:600;">{brief.read_time_minutes} min</b> · '
         f"{len(brief.top_lines)} {fact_word} · 1 big story · {block_count} {section_word}</p>\n"
@@ -408,7 +422,7 @@ def render_email(brief: Brief) -> str:
         f"{events}\n"
         f"{_gap(28)}"
         f'<p class="wine" style="margin:0 0 8px 0;font-family:{_FONT};font-size:22px;line-height:1.2;'
-        f"font-weight:600;color:{_WINE};\">That’s it for today.</p>\n"
+        f"font-weight:400;letter-spacing:-0.045em;color:{_WINE};\">That’s it for today.</p>\n"
         f'<p class="muted" style="margin:0;font-family:{_FONT};font-size:14px;line-height:1.5;color:{_MUTED};">'
         "The links above are the ones that were in the inputs.</p>\n"
         "</td></tr></table>\n"

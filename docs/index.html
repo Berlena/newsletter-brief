@@ -8,26 +8,44 @@
   <title>Your Morning Brief · Synthetic demo</title>
   <meta name="description" content="A synthetic, source-visible newsletter brief demo.">
   <style>
+@font-face {
+  font-family: "Lena Air";
+  src: url("https://lenaschaefer.me/fonts/LenaAirStudy-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Lena Air";
+  src: url("https://lenaschaefer.me/fonts/LenaAirStudy-Medium.ttf") format("truetype");
+  font-weight: 500;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Lena Air";
+  src: url("https://lenaschaefer.me/fonts/LenaAirStudy-Semibold.ttf") format("truetype");
+  font-weight: 600 800;
+  font-display: swap;
+}
 :root {
   color-scheme: light dark;
-  --paper: #fffcf6;
-  --ink: #32121f;
-  --muted: #6b5a60;
-  --accent: #4a1028;
-  --accent-dark: #2e0a18;
-  --remember-bg: #f4f0e6;
-  --line: #cabdb8;
-  --wine: #4a1028;
-  --lime: #d0e79b;
-  --clay: #8f513e;
-  --warm: #f4f0e6;
+  --paper: #f5f4f0;
+  --ink: #25324b;
+  --muted: #58667e;
+  --accent: #34466c;
+  --accent-dark: #25324b;
+  --remember-bg: #eef2f6;
+  --line: #bcc6d0;
+  --wine: #25324b;
+  --lime: #dde4d9;
+  --clay: #34466c;
+  --warm: #eef2f6;
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; }
 body {
   background: var(--paper);
   color: var(--ink);
-  font-family: Inter, Helvetica, Arial, sans-serif;
+  font-family: "Lena Air", Arial, Helvetica, sans-serif;
   font-size: 18px;
   font-weight: 400;
   line-height: 1.6;
@@ -38,7 +56,7 @@ body::before {
   content: "";
   display: block;
   height: 8px;
-  background: var(--lime);
+  background: #dce5ee;
 }
 b, strong { font-weight: 600; }
 a {
@@ -49,7 +67,7 @@ a {
 a:hover { color: var(--wine); }
 a:focus-visible,
 summary:focus-visible {
-  outline: 3px solid #7a9850;
+  outline: 3px solid #34466c;
   outline-offset: 3px;
 }
 .skip-link {
@@ -57,10 +75,10 @@ summary:focus-visible {
   left: 1rem;
   top: -4rem;
   z-index: 3;
-  background: var(--wine);
-  color: var(--lime);
+  background: #25324b;
+  color: #f5f4f0;
   padding: 0.65rem 0.9rem;
-  font-family: Inter, Helvetica, Arial, sans-serif;
+  font-family: "Lena Air", Arial, Helvetica, sans-serif;
 }
 .skip-link:focus { top: 1rem; }
 .page {
@@ -84,8 +102,8 @@ summary:focus-visible {
   margin: 0;
   color: var(--wine);
   font-size: 2.2rem;
-  font-weight: 600;
-  letter-spacing: -0.035em;
+  font-weight: 400;
+  letter-spacing: -0.045em;
   line-height: 1.12;
 }
 .progress { margin: 1.2rem 0 2.4rem; }
@@ -154,8 +172,8 @@ summary:focus-visible {
   width: 1.65rem;
   height: 1.65rem;
   border-radius: 50%;
-  background: #d0e79b;
-  color: #4a1028;
+  background: #dde4d9;
+  color: #25324b;
   font-weight: 600;
   font-size: 0.85rem;
   display: flex;
@@ -174,8 +192,8 @@ summary:focus-visible {
   margin: 0 0 0.65rem;
   color: var(--wine);
   font-size: 1.16rem;
-  font-weight: 600;
-  letter-spacing: -0.02em;
+  font-weight: 400;
+  letter-spacing: -0.045em;
   line-height: 1.35;
 }
 .summary, .why, .key-fact {
@@ -187,7 +205,6 @@ summary:focus-visible {
   font-weight: 600;
   color: var(--clay);
 }
-.who-label { color: var(--wine); }
 .why-brief {
   margin: 0 0 1.6rem;
   font-size: 1rem;
@@ -330,8 +347,8 @@ summary:focus-visible {
   margin: 0 0 0.45rem;
   color: var(--wine);
   font-size: 1.45rem;
-  font-weight: 600;
-  letter-spacing: -0.03em;
+  font-weight: 400;
+  letter-spacing: -0.045em;
 }
 .ending p { margin: 0 0 0.45rem; }
 .fine, .footer-note {
@@ -366,20 +383,23 @@ summary:focus-visible {
 }
 @media (prefers-color-scheme: dark) {
   :root {
-  --paper: #1c1016;
-  --ink: #f6efe8;
-  --muted: #e7c9d2;
-  --accent: #f3d5e0;
-  --accent-dark: #f6efe8;
-  --remember-bg: #2a1a22;
-  --line: #4a3040;
-  --wine: #f3d5e0;
-  --lime: #d0e79b;
-  --clay: #f0c2b4;
-  --warm: #2a1a22;
+  --paper: #1b2433;
+  --ink: #f5f4f0;
+  --muted: #c5d0de;
+  --accent: #dce5ee;
+  --accent-dark: #f5f4f0;
+  --remember-bg: #243044;
+  --line: #3d4e66;
+  --wine: #f5f4f0;
+  --lime: #dde4d9;
+  --clay: #dce5ee;
+  --warm: #243044;
   }
-  .num { background: #d0e79b; color: #4a1028; }
+  .num { background: #dde4d9; color: #25324b; }
   .figure { background: var(--warm); }
+  .skip-link { background: #25324b; color: #f5f4f0; }
+  a:focus-visible,
+  summary:focus-visible { outline-color: #dce5ee; }
 }
 </style>
 </head>
@@ -396,14 +416,14 @@ summary:focus-visible {
     </nav>
     <section class="section" id="facts" aria-labelledby="glance-title">
       <header class="section-head">
-        <span class="tag" style="background:#d0e79b;color:#32121f">Start here</span>
+        <span class="tag" style="background:#dde4d9;color:#25324b">Start here</span>
         <h2 id="glance-title" class="sr-only">5 things to remember today</h2>
       </header>
       <ol class="fact-list"><li><span class="num">1</span><p>Workflow maps came before model selection</p></li><li><span class="num">2</span><p>Two status calls became one decision log</p></li><li><span class="num">3</span><p>Invoice tests began with mismatch categories</p></li><li><span class="num">4</span><p>Repairability joined a fictional buying scorecard</p></li><li><span class="num">5</span><p>A review date made old decisions visibly revisable</p></li></ol>
     </section>
     <section class="section" id="story" aria-labelledby="lead-section">
       <header class="section-head">
-        <span class="tag" style="background:#4a1028;color:#fffcf6">The big story</span>
+        <span class="tag" style="background:#34466c;color:#f5f4f0">The big story</span>
         <h2 id="lead-section" class="sr-only">The big story</h2>
       </header>
       <article class="card lead">
@@ -418,9 +438,9 @@ summary:focus-visible {
       </article>
     </section>
     
-<section class="section" id="operations" aria-labelledby="h-operations"><header class="section-head"><span class="tag" style="background:#ecb7aa;color:#32121f">Operations</span><h2 id="h-operations" class="sr-only">Operations</h2></header><article class="card"><h3>A decision log gave a small studio two hours back</h3><p class="summary">An invented 16-person studio replaced two weekly status calls with a shared log that named each open decision, its owner and its review date.</p><p class="why"><span class="why-label">Why it matters.</span> The log did more than reduce meetings. It turned vague updates into visible decisions that someone could close.</p><p class="key-fact"><span class="key-label">Key fact.</span> Reported meeting time moved from five to three hours per person</p><p class="source"><a href="https://common-thread.example/decision-log-trial" rel="noopener noreferrer">Common Thread Dispatch (fictional)</a></p></article><article class="card"><h3>A three-question memo stopped workarounds becoming policy</h3><p class="summary">A fictional team records what it is testing, what evidence would count and when it will decide. The final decision stays attached to the experiment.</p><p class="why"><span class="why-label">Why it matters.</span> A stop date turns an experiment into a deliberate choice instead of a temporary process that nobody revisits.</p><p class="key-fact"><span class="key-label">Key fact.</span> Every experiment ends with a named decision date</p><p class="source"><a href="https://field-manual.example/three-question-memo" rel="noopener noreferrer">Field Manual (fictional)</a></p></article></section><section class="section" id="finance-operations" aria-labelledby="h-finance-operations"><header class="section-head"><span class="tag" style="background:#dce5ee;color:#1e2a44">Finance operations</span><h2 id="h-finance-operations" class="sr-only">Finance operations</h2></header><article class="card"><h3>The invoice test measured the mistakes that mattered</h3><p class="summary">A fictional finance team created four mismatch categories, then tested extraction software on <b>60</b> fabricated invoices. Eight cases stayed in human review.</p><p class="why"><span class="why-label">Why it matters.</span> A useful evaluation reflects the team&#x27;s actual risk. One headline accuracy number would hide whether the tool fails on the cases people care about.</p><p class="key-fact"><span class="key-label">Key fact.</span> Four mismatch categories made vendor comparisons specific</p><p class="source"><a href="https://ledgerline-lab.example/invoice-mismatch-categories" rel="noopener noreferrer">Ledgerline Lab Notes (fictional)</a></p></article></section><section class="section" id="responsible-technology" aria-labelledby="h-responsible-technology"><header class="section-head"><span class="tag" style="background:#d8d3e8;color:#4a1028">Responsible technology</span><h2 id="h-responsible-technology" class="sr-only">Responsible technology</h2></header><article class="card"><h3>A hardware shortlist made operating life visible</h3><p class="summary">A fictional co-working group scored spare parts, battery replacement and five-year software support alongside laptop price.</p><p class="why"><span class="why-label">Why it matters.</span> Procurement choices look different when teams compare how long equipment can stay useful, not only what it costs on day one.</p><p class="key-fact"><span class="key-label">Key fact.</span> Five-year support became a weighted buying criterion</p><p class="source"><a href="https://circular-office.example/repairability-scorecard" rel="noopener noreferrer">Circular Office (fictional)</a></p></article></section><section class="section" id="read-longer" aria-labelledby="h-read-longer"><header class="section-head"><span class="tag" style="background:#f5d4aa;color:#4a1028">Read longer</span><h2 id="h-read-longer" class="sr-only">Read longer</h2></header><article class="card"><h3>The smallest useful knowledge record includes a review date</h3><p class="summary">A fictional essay proposes a four-field note for durable team memory: context, decision, owner and review date.</p><p class="why"><span class="why-label">Why it matters.</span> The review date makes an old choice visibly revisable. That is more useful than adding another permanent page to a large internal wiki.</p><p class="key-fact"><span class="key-label">Key fact.</span> Context · decision · owner · review date</p><p class="source"><a href="https://long-ledger.example/memory-with-review-dates" rel="noopener noreferrer">The Long Ledger (fictional)</a></p></article></section>
+<section class="section" id="operations" aria-labelledby="h-operations"><header class="section-head"><span class="tag" style="background:#dce5ee;color:#25324b">Operations</span><h2 id="h-operations" class="sr-only">Operations</h2></header><article class="card"><h3>A decision log gave a small studio two hours back</h3><p class="summary">An invented 16-person studio replaced two weekly status calls with a shared log that named each open decision, its owner and its review date.</p><p class="why"><span class="why-label">Why it matters.</span> The log did more than reduce meetings. It turned vague updates into visible decisions that someone could close.</p><p class="key-fact"><span class="key-label">Key fact.</span> Reported meeting time moved from five to three hours per person</p><p class="source"><a href="https://common-thread.example/decision-log-trial" rel="noopener noreferrer">Common Thread Dispatch (fictional)</a></p></article><article class="card"><h3>A three-question memo stopped workarounds becoming policy</h3><p class="summary">A fictional team records what it is testing, what evidence would count and when it will decide. The final decision stays attached to the experiment.</p><p class="why"><span class="why-label">Why it matters.</span> A stop date turns an experiment into a deliberate choice instead of a temporary process that nobody revisits.</p><p class="key-fact"><span class="key-label">Key fact.</span> Every experiment ends with a named decision date</p><p class="source"><a href="https://field-manual.example/three-question-memo" rel="noopener noreferrer">Field Manual (fictional)</a></p></article></section><section class="section" id="finance-operations" aria-labelledby="h-finance-operations"><header class="section-head"><span class="tag" style="background:#dde4d9;color:#25324b">Finance operations</span><h2 id="h-finance-operations" class="sr-only">Finance operations</h2></header><article class="card"><h3>The invoice test measured the mistakes that mattered</h3><p class="summary">A fictional finance team created four mismatch categories, then tested extraction software on <b>60</b> fabricated invoices. Eight cases stayed in human review.</p><p class="why"><span class="why-label">Why it matters.</span> A useful evaluation reflects the team&#x27;s actual risk. One headline accuracy number would hide whether the tool fails on the cases people care about.</p><p class="key-fact"><span class="key-label">Key fact.</span> Four mismatch categories made vendor comparisons specific</p><p class="source"><a href="https://ledgerline-lab.example/invoice-mismatch-categories" rel="noopener noreferrer">Ledgerline Lab Notes (fictional)</a></p></article></section><section class="section" id="responsible-technology" aria-labelledby="h-responsible-technology"><header class="section-head"><span class="tag" style="background:#dce5ee;color:#25324b">Responsible technology</span><h2 id="h-responsible-technology" class="sr-only">Responsible technology</h2></header><article class="card"><h3>A hardware shortlist made operating life visible</h3><p class="summary">A fictional co-working group scored spare parts, battery replacement and five-year software support alongside laptop price.</p><p class="why"><span class="why-label">Why it matters.</span> Procurement choices look different when teams compare how long equipment can stay useful, not only what it costs on day one.</p><p class="key-fact"><span class="key-label">Key fact.</span> Five-year support became a weighted buying criterion</p><p class="source"><a href="https://circular-office.example/repairability-scorecard" rel="noopener noreferrer">Circular Office (fictional)</a></p></article></section><section class="section" id="read-longer" aria-labelledby="h-read-longer"><header class="section-head"><span class="tag" style="background:#dde4d9;color:#25324b">Read longer</span><h2 id="h-read-longer" class="sr-only">Read longer</h2></header><article class="card"><h3>The smallest useful knowledge record includes a review date</h3><p class="summary">A fictional essay proposes a four-field note for durable team memory: context, decision, owner and review date.</p><p class="why"><span class="why-label">Why it matters.</span> The review date makes an old choice visibly revisable. That is more useful than adding another permanent page to a large internal wiki.</p><p class="key-fact"><span class="key-label">Key fact.</span> Context · decision · owner · review date</p><p class="source"><a href="https://long-ledger.example/memory-with-review-dates" rel="noopener noreferrer">The Long Ledger (fictional)</a></p></article></section>
     
-    <aside class="section markets" id="figures" aria-labelledby="figures-title"><header class="section-head"><span class="tag" style="background:#dde4d9;color:#32121f">Markets</span><h2 id="figures-title" class="sr-only">Markets</h2></header><details class="markets-toggle"><summary><span class="markets-line">EUR/USD 1.00 · EUR/GBP 0.80 · Bitcoin 10,000 · Ether 1,000</span><span class="when-closed">Show</span><span class="when-open">Hide</span></summary><div class="markets-panel"><p class="figure-note">Example figures, not a live price.</p><div class="figure-grid"><div class="figure"><p class="figure-label">EUR to USD</p><p class="figure-value">1.00</p><p class="figure-meta">Example · example</p></div><div class="figure"><p class="figure-label">EUR to GBP</p><p class="figure-value">0.80</p><p class="figure-meta">Example · example</p></div><div class="figure"><p class="figure-label">Bitcoin</p><p class="figure-value">10,000</p><p class="figure-meta">Example · example</p></div><div class="figure"><p class="figure-label">Ether</p><p class="figure-value">1,000</p><p class="figure-meta">Example · example</p></div></div></div></details></aside>
+    <aside class="section markets" id="figures" aria-labelledby="figures-title"><header class="section-head"><span class="tag" style="background:#dde4d9;color:#25324b">Markets</span><h2 id="figures-title" class="sr-only">Markets</h2></header><details class="markets-toggle"><summary><span class="markets-line">EUR/USD 1.00 · EUR/GBP 0.80 · Bitcoin 10,000 · Ether 1,000</span><span class="when-closed">Show</span><span class="when-open">Hide</span></summary><div class="markets-panel"><p class="figure-note">Example figures, not a live price.</p><div class="figure-grid"><div class="figure"><p class="figure-label">EUR to USD</p><p class="figure-value">1.00</p><p class="figure-meta">Example · example</p></div><div class="figure"><p class="figure-label">EUR to GBP</p><p class="figure-value">0.80</p><p class="figure-meta">Example · example</p></div><div class="figure"><p class="figure-label">Bitcoin</p><p class="figure-value">10,000</p><p class="figure-meta">Example · example</p></div><div class="figure"><p class="figure-label">Ether</p><p class="figure-value">1,000</p><p class="figure-meta">Example · example</p></div></div></div></details></aside>
     
     <footer class="ending">
       <p class="thats-it">That’s it for today.</p>

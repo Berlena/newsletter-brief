@@ -1,4 +1,9 @@
-"""Shared type and color choices for the page and the email."""
+"""Shared type and color choices for the page and the email.
+
+Colors follow the live site: navy text, slate headings and links, paper,
+sage chips, and a header blue for pills. Text on each pair clears WCAG AA
+in both color schemes.
+"""
 
 from __future__ import annotations
 
@@ -7,52 +12,52 @@ from html import escape
 
 from newsletter_brief.models import Figure
 
-# Light palette. Wine and lime are the two accents. Pills stay soft and sunset-colored.
-# Text on each pair clears WCAG AA.
+# Light palette. Headings use the same navy as body text. Slate is for links
+# and the short labels. Sage is the number chip. Pills use the header blue.
 LIGHT = {
-    "paper": "#fffcf6",
-    "ink": "#32121f",
-    "muted": "#6b5a60",
-    "accent": "#4a1028",
-    "accent-dark": "#2e0a18",
-    "remember-bg": "#f4f0e6",
-    "line": "#cabdb8",
-    "wine": "#4a1028",
-    "lime": "#d0e79b",
-    "clay": "#8f513e",
-    "warm": "#f4f0e6",
+    "paper": "#f5f4f0",
+    "ink": "#25324b",
+    "muted": "#58667e",
+    "accent": "#34466c",
+    "accent-dark": "#25324b",
+    "remember-bg": "#eef2f6",
+    "line": "#bcc6d0",
+    "wine": "#25324b",
+    "lime": "#dde4d9",
+    "clay": "#34466c",
+    "warm": "#eef2f6",
 }
 
-# Dark palette. Headings flip to a light rose so they stay readable on a dark ground.
-# Lime number chips keep dark wine text in both themes.
+# Dark palette. The page stays navy, and the type flips to paper and header blue.
+# Sage number chips keep navy text in both themes.
 DARK = {
-    "paper": "#1c1016",
-    "ink": "#f6efe8",
-    "muted": "#e7c9d2",
-    "accent": "#f3d5e0",
-    "accent-dark": "#f6efe8",
-    "remember-bg": "#2a1a22",
-    "line": "#4a3040",
-    "wine": "#f3d5e0",
-    "lime": "#d0e79b",
-    "clay": "#f0c2b4",
-    "warm": "#2a1a22",
+    "paper": "#1b2433",
+    "ink": "#f5f4f0",
+    "muted": "#c5d0de",
+    "accent": "#dce5ee",
+    "accent-dark": "#f5f4f0",
+    "remember-bg": "#243044",
+    "line": "#3d4e66",
+    "wine": "#f5f4f0",
+    "lime": "#dde4d9",
+    "clay": "#dce5ee",
+    "warm": "#243044",
 }
 
-# Sunset pills. The same list repeats when there are more sections than colors.
+# Header blue and sage. The same pair repeats when there are more sections.
 PILL_COLORS = (
-    ("#ecb7aa", "#32121f"),
-    ("#dce5ee", "#1e2a44"),
-    ("#d8d3e8", "#4a1028"),
-    ("#f5d4aa", "#4a1028"),
-    ("#dde4d9", "#32121f"),
-    ("#f3c7c0", "#4a1028"),
+    ("#dce5ee", "#25324b"),
+    ("#dde4d9", "#25324b"),
 )
 
-FACTS_PILL = ("#d0e79b", "#32121f")
-STORY_PILL = ("#4a1028", "#fffcf6")
-MARKETS_PILL = ("#dde4d9", "#32121f")
-MODELS_PILL = ("#d8d3e8", "#4a1028")
+FACTS_PILL = ("#dde4d9", "#25324b")
+STORY_PILL = ("#34466c", "#f5f4f0")
+MARKETS_PILL = ("#dde4d9", "#25324b")
+MODELS_PILL = ("#dce5ee", "#25324b")
+
+NUMBER_BG = "#dde4d9"
+NUMBER_FG = "#25324b"
+HEADER_BAR = "#dce5ee"
 
 _NUMBER = re.compile(r"^(?:[$€£])?\d[\d,]*(?:\.\d+)?%?$")
 _UNIT = {"billion", "million", "trillion"}

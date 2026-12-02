@@ -43,6 +43,7 @@ tests/__init__.py
 tests/fixtures/article.html
 tests/fixtures/huggingface-models.json
 tests/fixtures/openrouter-models.json
+tests/fixtures/openrouter-variants.json
 tests/fixtures/canopy-atom.xml
 tests/fixtures/harbor-rss.xml
 tests/fixtures/hostile-feed.xml

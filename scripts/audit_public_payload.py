@@ -43,6 +43,7 @@ ALLOWED_PUBLIC_HOSTS = {
     "huggingface.co",
     "lmarena.ai",
     "artificialanalysis.ai",
+    "lenaschaefer.me",
 }
 _EXAMPLE_EMAIL_DOMAINS = {"example", "example.com", "example.org", "example.net"}
 

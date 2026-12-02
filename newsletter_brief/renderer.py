@@ -10,9 +10,12 @@ from newsletter_brief.models import Brief, Event, Figure, ModelRelease, Section,
 from newsletter_brief.presentation import (
     DARK,
     FACTS_PILL,
+    HEADER_BAR,
     LIGHT,
     MARKETS_PILL,
     MODELS_PILL,
+    NUMBER_BG,
+    NUMBER_FG,
     STORY_PILL,
     emphasize,
     figures_line,
@@ -65,6 +68,24 @@ def _variables(colors: dict[str, str]) -> str:
 
 
 _CSS = f"""
+@font-face {{
+  font-family: "Lena Air";
+  src: url("https://lenaschaefer.me/fonts/LenaAirStudy-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-display: swap;
+}}
+@font-face {{
+  font-family: "Lena Air";
+  src: url("https://lenaschaefer.me/fonts/LenaAirStudy-Medium.ttf") format("truetype");
+  font-weight: 500;
+  font-display: swap;
+}}
+@font-face {{
+  font-family: "Lena Air";
+  src: url("https://lenaschaefer.me/fonts/LenaAirStudy-Semibold.ttf") format("truetype");
+  font-weight: 600 800;
+  font-display: swap;
+}}
 :root {{
   color-scheme: light dark;
 {_variables(LIGHT)}
@@ -74,7 +95,7 @@ html, body {{ margin: 0; padding: 0; }}
 body {{
   background: var(--paper);
   color: var(--ink);
-  font-family: Inter, Helvetica, Arial, sans-serif;
+  font-family: "Lena Air", Arial, Helvetica, sans-serif;
   font-size: 18px;
   font-weight: 400;
   line-height: 1.6;
@@ -85,7 +106,7 @@ body::before {{
   content: "";
   display: block;
   height: 8px;
-  background: var(--lime);
+  background: {HEADER_BAR};
 }}
 b, strong {{ font-weight: 600; }}
 a {{
@@ -96,7 +117,7 @@ a {{
 a:hover {{ color: var(--wine); }}
 a:focus-visible,
 summary:focus-visible {{
-  outline: 3px solid #7a9850;
+  outline: 3px solid #34466c;
   outline-offset: 3px;
 }}
 .skip-link {{
@@ -104,10 +125,10 @@ summary:focus-visible {{
   left: 1rem;
   top: -4rem;
   z-index: 3;
-  background: var(--wine);
-  color: var(--lime);
+  background: #25324b;
+  color: #f5f4f0;
   padding: 0.65rem 0.9rem;
-  font-family: Inter, Helvetica, Arial, sans-serif;
+  font-family: "Lena Air", Arial, Helvetica, sans-serif;
 }}
 .skip-link:focus {{ top: 1rem; }}
 .page {{
@@ -131,8 +152,8 @@ summary:focus-visible {{
   margin: 0;
   color: var(--wine);
   font-size: 2.2rem;
-  font-weight: 600;
-  letter-spacing: -0.035em;
+  font-weight: 400;
+  letter-spacing: -0.045em;
   line-height: 1.12;
 }}
 .progress {{ margin: 1.2rem 0 2.4rem; }}
@@ -201,8 +222,8 @@ summary:focus-visible {{
   width: 1.65rem;
   height: 1.65rem;
   border-radius: 50%;
-  background: #d0e79b;
-  color: #4a1028;
+  background: {NUMBER_BG};
+  color: {NUMBER_FG};
   font-weight: 600;
   font-size: 0.85rem;
   display: flex;
@@ -221,8 +242,8 @@ summary:focus-visible {{
   margin: 0 0 0.65rem;
   color: var(--wine);
   font-size: 1.16rem;
-  font-weight: 600;
-  letter-spacing: -0.02em;
+  font-weight: 400;
+  letter-spacing: -0.045em;
   line-height: 1.35;
 }}
 .summary, .why, .key-fact {{
@@ -234,7 +255,6 @@ summary:focus-visible {{
   font-weight: 600;
   color: var(--clay);
 }}
-.who-label {{ color: var(--wine); }}
 .why-brief {{
   margin: 0 0 1.6rem;
   font-size: 1rem;
@@ -377,8 +397,8 @@ summary:focus-visible {{
   margin: 0 0 0.45rem;
   color: var(--wine);
   font-size: 1.45rem;
-  font-weight: 600;
-  letter-spacing: -0.03em;
+  font-weight: 400;
+  letter-spacing: -0.045em;
 }}
 .ending p {{ margin: 0 0 0.45rem; }}
 .fine, .footer-note {{
@@ -415,8 +435,11 @@ summary:focus-visible {{
   :root {{
 {_variables(DARK)}
   }}
-  .num {{ background: #d0e79b; color: #4a1028; }}
+  .num {{ background: {NUMBER_BG}; color: {NUMBER_FG}; }}
   .figure {{ background: var(--warm); }}
+  .skip-link {{ background: #25324b; color: #f5f4f0; }}
+  a:focus-visible,
+  summary:focus-visible {{ outline-color: #dce5ee; }}
 }}
 """
 

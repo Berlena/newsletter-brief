@@ -5,7 +5,15 @@ import unittest
 from dataclasses import replace
 from pathlib import Path
 
-from newsletter_brief.presentation import DARK, LIGHT
+from newsletter_brief.presentation import (
+    DARK,
+    FACTS_PILL,
+    LIGHT,
+    NUMBER_BG,
+    NUMBER_FG,
+    PILL_COLORS,
+    STORY_PILL,
+)
 from newsletter_brief.renderer import _CSS, render_html
 from newsletter_brief.schema import load_brief
 
@@ -87,7 +95,20 @@ class RendererTests(unittest.TestCase):
             )
         self.assertGreaterEqual(contrast_ratio(DARK["paper"], DARK["ink"]), 4.5)
         self.assertGreaterEqual(contrast_ratio(DARK["paper"], DARK["muted"]), 4.5)
-        self.assertGreaterEqual(contrast_ratio(LIGHT["lime"], "#4a1028"), 4.5)
+        self.assertGreaterEqual(contrast_ratio(DARK["paper"], DARK["clay"]), 4.5)
+        self.assertGreaterEqual(contrast_ratio(DARK["remember-bg"], DARK["clay"]), 4.5)
+        self.assertGreaterEqual(contrast_ratio(DARK["remember-bg"], DARK["ink"]), 4.5)
+        self.assertGreaterEqual(contrast_ratio(DARK["warm"], DARK["muted"]), 4.5)
+        self.assertGreaterEqual(contrast_ratio(NUMBER_BG, NUMBER_FG), 4.5)
+        self.assertGreaterEqual(contrast_ratio(LIGHT["paper"], LIGHT["clay"]), 4.5)
+        self.assertGreaterEqual(contrast_ratio(LIGHT["remember-bg"], LIGHT["clay"]), 4.5)
+        self.assertGreaterEqual(contrast_ratio(LIGHT["warm"], LIGHT["muted"]), 4.5)
+        self.assertGreaterEqual(contrast_ratio(FACTS_PILL[0], FACTS_PILL[1]), 4.5)
+        self.assertGreaterEqual(contrast_ratio(STORY_PILL[0], STORY_PILL[1]), 4.5)
+        for background, foreground in PILL_COLORS:
+            self.assertGreaterEqual(contrast_ratio(background, foreground), 4.5)
+        self.assertIn("Lena Air", _CSS)
+        self.assertNotIn("Inter", _CSS)
         self.assertIn("prefers-color-scheme: dark", _CSS)
 
     def test_output_matches_the_private_briefs_editorial_structure(self) -> None:

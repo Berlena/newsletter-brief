@@ -9,7 +9,7 @@ from html import escape
 
 from newsletter_brief.email_html import render_email
 from newsletter_brief.models import Brief, Figure, Section, Story
-from newsletter_brief.presentation import PILL_COLORS
+from newsletter_brief.presentation import DARK, LIGHT, NUMBER_BG, NUMBER_FG, PILL_COLORS
 from newsletter_brief.renderer import render_html
 
 NAMES = (
@@ -86,15 +86,15 @@ class MarketsFallbackTests(unittest.TestCase):
         html = render_email(_brief())
         self.assertIn("<details", html)
         self.assertIn("<summary", html)
-        self.assertIn('class="markets-compact"', html)
-        self.assertIn('class="sum-label"', html)
+        self.assertIn('class="markets-compact wine"', html)
+        self.assertIn('class="sum-label wine"', html)
         self.assertIn('class="markets-full"', html)
         self.assertIn("details.markets-details > summary .sum-label", html)
         self.assertIn("details.markets-details[open] .markets-full", html)
         self.assertIn("details.markets-details + .markets-compact", html)
-        self.assertRegex(html, r'class="sum-label"[^>]*style="[^"]*display:none')
+        self.assertRegex(html, r'class="sum-label wine"[^>]*style="[^"]*display:none')
         self.assertRegex(html, r'class="markets-full"[^>]*style="[^"]*display:none')
-        compact = html.split('class="markets-compact"', 1)[1]
+        compact = html.split('class="markets-compact wine"', 1)[1]
         self.assertIn("EUR/USD 1.1000", compact)
         self.assertIn("Bitcoin unavailable", compact)
         self.assertNotIn("display:none", compact.split(">", 1)[0])
@@ -105,7 +105,7 @@ class MarketsFallbackTests(unittest.TestCase):
         self.assertIn("EUR/USD 1.1000", stripped)
         self.assertIn("Bitcoin unavailable", stripped)
         self.assertRegex(stripped, r'class="markets-full"[^>]*style="[^"]*display:none')
-        self.assertRegex(stripped, r'class="sum-label"[^>]*style="[^"]*display:none')
+        self.assertRegex(stripped, r'class="sum-label wine"[^>]*style="[^"]*display:none')
         self.assertNotIn("Show the figures", stripped)
 
     def test_page_toggle_is_closed_until_the_reader_opens_it(self) -> None:
@@ -126,14 +126,45 @@ class ManySectionTests(unittest.TestCase):
             markers = [f">{escape(name)}<" for name in NAMES]
             positions = [html.index(marker) for marker in markers]
             self.assertEqual(sorted(positions), positions)
-            self.assertGreaterEqual(html.count(PILL_COLORS[0][0]), 2)
-            self.assertGreaterEqual(html.count(PILL_COLORS[1][0]), 2)
-            first = html.index(PILL_COLORS[0][0])
-            second = html.index(PILL_COLORS[1][0])
-            self.assertLess(first, second)
-        self.assertIn("Inter", page)
-        self.assertIn("#4a1028", page)
-        self.assertIn("#d0e79b", page)
+            backgrounds = []
+            for name in NAMES:
+                label = escape(name)
+                match = re.search(
+                    rf"background:(#[0-9a-fA-F]{{6}});color:#[0-9a-fA-F]{{6}}[^>]*>{re.escape(label)}<",
+                    html,
+                )
+                self.assertIsNotNone(match, name)
+                assert match is not None
+                backgrounds.append(match.group(1).lower())
+            self.assertEqual(PILL_COLORS[0][0], backgrounds[0])
+            self.assertEqual(PILL_COLORS[1][0], backgrounds[1])
+            self.assertEqual(PILL_COLORS[0][0], backgrounds[2])
+            self.assertEqual(PILL_COLORS[1][0], backgrounds[7])
+        self.assertIn("Lena Air", page)
+        self.assertIn("Lena Air", email)
+        self.assertNotIn("Inter", page)
+        self.assertNotIn("Inter", email)
+        self.assertIn(LIGHT["ink"], page)
+        self.assertIn(NUMBER_BG, page)
+        self.assertIn("#dce5ee", page)
+        self.assertNotIn("#4a1028", page)
+        self.assertNotIn("#d0e79b", page)
+
+    def test_dark_mode_paints_the_circle_and_lifts_faint_text(self) -> None:
+        html = render_email(_brief())
+        self.assertNotRegex(html, r'<td[^>]*class="num"')
+        self.assertIn('<div class="num"', html)
+        self.assertIn('class="sum-label wine"', html)
+        self.assertIn('class="markets-compact wine"', html)
+        self.assertIn('class="label"', html)
+        self.assertIn("Why it matters.", html)
+        self.assertIn("Key fact.", html)
+        dark = html.split("prefers-color-scheme: dark", 1)[1]
+        for color in (DARK["paper"], DARK["ink"], DARK["muted"], DARK["clay"], NUMBER_BG, NUMBER_FG):
+            self.assertIn(color, dark)
+        self.assertIn(".label", dark)
+        self.assertIn("a.link", dark)
+        self.assertIn("span.wine", dark)
 
 
 if __name__ == "__main__":

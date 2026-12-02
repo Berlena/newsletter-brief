@@ -14,6 +14,7 @@ from newsletter_brief.model_mania import (
     accept_model_note,
     catalog_for_prompt,
     note_source_allowlist,
+    note_sources_for,
 )
 from newsletter_brief.models import Brief, ModelNote, ModelRelease, NewsletterFeed, Story
 from newsletter_brief.schema import (
@@ -529,7 +530,7 @@ def live_edition_synthesis(
     if include_notes:
         instructions = EDITION_INSTRUCTIONS + _MODEL_NOTE_INSTRUCTIONS
     allowed_notes = note_source_allowlist(catalog) if include_notes else set()
-    known_ids = {release.model_id for release in catalog}
+    known = {release.model_id: release for release in catalog}
 
     def accept(payload: Any) -> Brief:
         brief = parse_edition(
@@ -543,9 +544,12 @@ def live_edition_synthesis(
         kept: list[ModelNote] = []
         seen: set[str] = set()
         for note in brief.model_notes:
-            if note.model_id not in known_ids or note.model_id in seen:
+            release = known.get(note.model_id)
+            if release is None or note.model_id in seen:
                 continue
-            cleaned = accept_model_note(note.text, note.source_url, allowed_notes)
+            cleaned = accept_model_note(
+                note.text, note.source_url, note_sources_for(release)
+            )
             if not cleaned:
                 continue
             seen.add(note.model_id)

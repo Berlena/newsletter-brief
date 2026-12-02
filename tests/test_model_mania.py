@@ -18,6 +18,7 @@ from newsletter_brief.model_mania import (
     bind_notes,
     fetch_model_releases,
     note_source_allowlist,
+    note_sources_for,
     releases_from_huggingface,
     releases_from_openrouter,
 )
@@ -83,6 +84,13 @@ class CatalogFilterTests(unittest.TestCase):
         self.assertNotIn("Old Oak", names)
         self.assertNotIn("Embed Mini", names)
         self.assertNotIn("Pixel", names)
+        self.assertNotIn("Voice", names)
+        self.assertNotIn("Painter", names)
+        self.assertNotIn("Narrator", names)
+        self.assertNotIn("Horn", names)
+        self.assertTrue(all(":" not in item.model_id for item in releases))
+        self.assertNotIn("(batch)", " ".join(names))
+        self.assertNotIn("(free)", " ".join(names))
         cedar = releases[0]
         self.assertEqual("Example Lab", cedar.maker)
         self.assertEqual(128000, cedar.context_length)
@@ -110,6 +118,8 @@ class CatalogFilterTests(unittest.TestCase):
         self.assertEqual(8192, spruce.context_length)
         self.assertEqual("", spruce.input_per_million)
         self.assertEqual("Example Lab", spruce.maker)
+        self.assertNotIn("example-lab/horn", [item.model_id for item in releases])
+        self.assertNotIn("example-lab/painter", [item.model_id for item in releases])
 
     def test_a_failed_fetch_logs_and_returns_nothing(self) -> None:
         def boom(url: str) -> bytes:
@@ -189,6 +199,77 @@ class CatalogFilterTests(unittest.TestCase):
         self.assertEqual(kept, bound[0].note)
         self.assertEqual(LMARENA_URL, bound[0].note_source)
         self.assertEqual("", bound[1].note)
+
+    def test_variants_count_once_and_leave_room_for_open_weights(self) -> None:
+        def get(url: str) -> bytes:
+            if url == OPENROUTER_URL:
+                return _load("openrouter-variants.json")
+            if url == HF_URL:
+                return _load("huggingface-models.json")
+            raise OSError(url)
+
+        releases = fetch_model_releases(
+            enabled=True,
+            huggingface=True,
+            now=NOW,
+            window_hours=60,
+            max_models=6,
+            get=get,
+        )
+        self.assertEqual(
+            [
+                "example-lab/cedar-large",
+                "example-lab/pine-mid",
+                "example-lab/birch",
+                "example-lab/maple",
+                "example-lab/spruce-open",
+            ],
+            [item.model_id for item in releases],
+        )
+        self.assertEqual("Cedar Large", releases[0].name)
+        self.assertEqual("$3.00", releases[0].input_per_million)
+        self.assertEqual("$15.00", releases[0].output_per_million)
+        self.assertEqual("Maple", releases[3].name)
+        self.assertEqual("$0", releases[3].input_per_million)
+        self.assertNotIn("Voice", [item.name for item in releases])
+
+    def test_a_note_cannot_cite_another_models_page(self) -> None:
+        releases = releases_from_openrouter(
+            _load("openrouter-models.json"),
+            now=NOW,
+            window_hours=60,
+            limit=6,
+        )
+        cedar_page = "https://huggingface.co/example-lab/cedar-large"
+        pine_page = "https://huggingface.co/example-lab/pine-mid"
+        pine = next(item for item in releases if item.model_id == "example-lab/pine-mid")
+        self.assertIn(cedar_page, note_source_allowlist(releases))
+        self.assertNotIn(cedar_page, note_sources_for(pine))
+        self.assertIn(pine_page, note_sources_for(pine))
+        bound = bind_notes(
+            releases,
+            (
+                ModelNote("example-lab/pine-mid", "North Lab says it beats Cedar.", cedar_page),
+                ModelNote("example-lab/cedar-large", "North Lab says it beats Pine.", cedar_page),
+                ModelNote(
+                    "example-lab/alder",
+                    "North Lab says see https://huggingface.co/example-lab/cedar-large.",
+                    LMARENA_URL,
+                ),
+            ),
+        )
+        by_id = {item.model_id: item for item in bound}
+        self.assertEqual("", by_id["example-lab/pine-mid"].note)
+        self.assertEqual(cedar_page, by_id["example-lab/cedar-large"].note_source)
+        self.assertEqual("North Lab says it beats Pine.", by_id["example-lab/cedar-large"].note)
+        self.assertEqual("", by_id["example-lab/alder"].note)
+        kept = bind_notes(
+            releases,
+            (ModelNote("example-lab/pine-mid", "A mid-size text model.", pine_page),),
+        )
+        pine_kept = next(item for item in kept if item.model_id == "example-lab/pine-mid")
+        self.assertEqual("A mid-size text model.", pine_kept.note)
+        self.assertEqual(pine_page, pine_kept.note_source)
 
     def test_rendered_block_uses_catalog_facts_and_hides_plumbing(self) -> None:
         releases = releases_from_openrouter(
@@ -334,6 +415,62 @@ class NoteSchemaTests(unittest.TestCase):
         sent = json.loads(completions.request["messages"][1]["content"])
         self.assertEqual("", sent["model_catalog"][0]["description"])
         self.assertNotIn("openrouter", json.dumps(sent).casefold())
+
+    def test_synthesis_drops_a_note_that_cites_another_model(self) -> None:
+        releases = releases_from_openrouter(
+            _load("openrouter-variants.json"),
+            now=NOW,
+            window_hours=60,
+            limit=6,
+        )
+        self.assertGreaterEqual(len(releases), 2)
+        cedar_page = "https://huggingface.co/example-lab/cedar-large"
+        payload = _edition_payload(
+            [
+                {
+                    "model_id": "example-lab/pine-mid",
+                    "note": "North Lab says it beats Cedar.",
+                    "source_url": cedar_page,
+                },
+                {
+                    "model_id": "example-lab/cedar-large",
+                    "note": "North Lab says it beats Pine.",
+                    "source_url": cedar_page,
+                },
+            ]
+        )
+
+        class Completions:
+            def create(self, **kwargs: object) -> dict[str, object]:
+                return {"choices": [{"message": {"content": json.dumps(payload)}}]}
+
+        feed = NewsletterFeed(
+            synthetic=False,
+            edition_date=date(2026, 11, 18),
+            items=(
+                NewsletterItem(
+                    item_id="m1",
+                    publication="Harbor Daily",
+                    topic="Library",
+                    title="Library budget vote",
+                    excerpt="The council votes on Thursday.",
+                    source_url="https://harbor-daily.example/library-vote",
+                ),
+            ),
+        )
+        brief = live_edition_synthesis(
+            feed,
+            api_key="test-key",
+            model="mock-model",
+            base_url="https://api.openai.com/v1",
+            title="Your Morning Brief",
+            client=SimpleNamespace(chat=SimpleNamespace(completions=Completions())),
+            model_catalog=releases,
+        )
+        notes = {note.model_id: note for note in brief.model_notes}
+        self.assertNotIn("example-lab/pine-mid", notes)
+        self.assertEqual("North Lab says it beats Pine.", notes["example-lab/cedar-large"].text)
+        self.assertEqual(cedar_page, notes["example-lab/cedar-large"].source_url)
 
 
 if __name__ == "__main__":
