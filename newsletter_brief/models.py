@@ -17,6 +17,7 @@ class NewsletterItem:
     section: str = ""
     origin: str = "mail"
     published_at: datetime | None = None
+    message_id: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -43,6 +44,30 @@ class Story:
 class Section:
     name: str
     stories: tuple[Story, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class PulseItem:
+    """One Hacker News or Reddit thread. Counts come from the source, not the model."""
+
+    source: str
+    title: str
+    url: str
+    points: int = 0
+    comments: int = 0
+
+
+@dataclass(frozen=True, slots=True)
+class LumaEvent:
+    """A Berlin event taken from a Luma email or a Luma link. Not a macro calendar date."""
+
+    title: str
+    url: str
+    day: int
+    month: str
+    when: str
+    category: str
+    accent: str = "ber"
 
 
 @dataclass(frozen=True, slots=True)
@@ -111,3 +136,5 @@ class Brief:
     input_note: str = ""
     model_releases: tuple[ModelRelease, ...] = ()
     model_notes: tuple[ModelNote, ...] = ()
+    pulse: tuple[PulseItem, ...] = ()
+    luma_events: tuple[LumaEvent, ...] = ()

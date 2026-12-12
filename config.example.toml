@@ -8,6 +8,8 @@
 # The model name belongs in LLM_MODEL. A local model can omit the key.
 
 title = "Your Morning Brief"
+# Shown on the masthead and in the footer. Change it for your own circle.
+audience = "curated for Lena & friends"
 
 [llm]
 # Optional. LLM_BASE_URL and LLM_MODEL override these.
@@ -158,11 +160,28 @@ path = "output/brief.html"
 
 [delivery]
 # Optional. When enabled, the finished page is emailed to "to" using the same
-# mailbox login and the same app password.
+# mailbox login and the same app password. bcc is hidden from the other readers.
 enabled = false
 smtp_host = "smtp.gmail.com"
 smtp_port = 587
 to = "you@example.com"
+# bcc = ["partner@example.com"]
+
+# Luma invites in the mailbox become Berlin tickets. The box is omitted when
+# there is nothing to show. Macro dates such as a Fed meeting are not events.
+[luma]
+enabled = true
+berlin_only = true
+
+# Hacker News and Reddit. Off until you turn it on. A source that is down
+# is skipped; the rest of the brief still writes.
+# [pulse]
+# enabled = true
+# hn = true
+# hn_limit = 4
+# subreddits = ["berlin", "startups", "technology", "programming"]
+# per_subreddit = 2
+# timeout_seconds = 8
 
 [limits]
 max_messages = 30

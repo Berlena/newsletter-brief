@@ -306,7 +306,7 @@ class CatalogFilterTests(unittest.TestCase):
         html = render_html(brief)
         email = render_email(brief)
         for rendered in (html, email):
-            self.assertIn("Model mania", rendered)
+            self.assertIn("Model Mania", rendered)
             self.assertIn("Cedar Large", rendered)
             self.assertIn("Example Lab", rendered)
             self.assertIn("128,000 tokens", rendered)

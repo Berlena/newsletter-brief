@@ -115,7 +115,7 @@ class FigureBoxTests(unittest.TestCase):
         html = render_html(_edition(figures=figures))
         self.assertIn(MODEL_NUMBER, html)
         start = html.index('id="figures"')
-        box = html[start : html.index("</aside>", start)]
+        box = html[start : html.index("</section>", start)]
         self.assertIn("1.1000", box)
         self.assertIn("0.8500", box)
         self.assertIn("2,000", box)
@@ -140,8 +140,8 @@ class FigureBoxTests(unittest.TestCase):
         )
         html = render_html(_edition(figures=figures, opening_note=f"Model number {MODEL_NUMBER}"))
         start = html.index('id="figures"')
-        box = html[start : html.index("</aside>", start)]
-        values = re.findall(r'class="figure-value">(.*?)</p>', box)
+        box = html[start : html.index("</section>", start)]
+        values = re.findall(r'class="val">(.*?)</td>', box)
         self.assertEqual(["unavailable"], values)
         for value in values:
             self.assertNotRegex(value, r"\d")

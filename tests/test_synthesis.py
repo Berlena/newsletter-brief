@@ -84,6 +84,64 @@ class SynthesisTests(unittest.TestCase):
         self.assertNotIn("super-secret-key", str(caught.exception))
         self.assertIn("[redacted]", str(caught.exception))
 
+    def test_german_items_stay_in_german(self) -> None:
+        self.assertIn("write that story in German", EDITION_INSTRUCTIONS)
+        self.assertIn("Do not translate", EDITION_INSTRUCTIONS)
+        from newsletter_brief.synthesis import DISTILL_INSTRUCTIONS
+
+        self.assertIn("write its facts in German", DISTILL_INSTRUCTIONS)
+
+    def test_a_broken_small_model_keeps_the_items(self) -> None:
+        from newsletter_brief.synthesis import distill_items
+
+        items = _edition_feed().items
+
+        class Bad:
+            def create(self, **kwargs: object) -> SimpleNamespace:
+                return SimpleNamespace(
+                    choices=[
+                        SimpleNamespace(
+                            message=SimpleNamespace(content="not json"),
+                            finish_reason="stop",
+                        )
+                    ],
+                    usage=None,
+                )
+
+        kept = distill_items(
+            items,
+            api_key="k",
+            model="mistral-small-latest",
+            base_url=DEFAULT_BASE_URL,
+            interests=(),
+            relevance_min=40,
+            max_chars=500,
+            client=_client(Bad()),  # type: ignore[arg-type]
+        )
+        self.assertEqual(items, kept)
+
+    def test_an_overly_strict_small_model_keeps_the_items(self) -> None:
+        from newsletter_brief.synthesis import distill_items
+
+        items = _edition_feed().items
+        payload = {
+            "items": [
+                {"id": item.item_id, "facts": [], "relevance": 0}
+                for item in items
+            ]
+        }
+        kept = distill_items(
+            items,
+            api_key="k",
+            model="mistral-small-latest",
+            base_url=DEFAULT_BASE_URL,
+            interests=(),
+            relevance_min=40,
+            max_chars=500,
+            client=_client(FakeCompletions(json.dumps(payload))),
+        )
+        self.assertEqual(items, kept)
+
     def test_output_date_must_match_inputs(self) -> None:
         raw = copy.deepcopy(self.raw)
         raw["date"] = "2026-07-27"

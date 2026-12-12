@@ -19,9 +19,11 @@ from newsletter_brief.inbox import (
     read_eml_directory,
     read_imap,
 )
+from newsletter_brief.luma import events_from_email, events_from_text
 from newsletter_brief.mailer import send_brief
 from newsletter_brief.model_mania import bind_notes, fetch_model_releases
-from newsletter_brief.models import Brief, NewsletterFeed, NewsletterItem, Section, Story
+from newsletter_brief.models import Brief, LumaEvent, NewsletterFeed, NewsletterItem, Story
+from newsletter_brief.pulse import fetch_pulse
 from newsletter_brief.prefilter import dedupe_links, finish_prefilter
 from newsletter_brief.provider import ProviderError, resolve_provider, resolve_small_model
 from newsletter_brief.email_html import render_email
@@ -59,77 +61,42 @@ class AlreadySent(RunError):
     """Today's brief was already emailed. The run stops before any model call."""
 
 
-def _empty_brief(config: AppConfig, moment: datetime, figures: tuple[Any, ...]) -> Brief:
-    hours = config.mailbox.hours
-    if config.sender_mode == "folder":
-        opening = "Nothing in the selected folder arrived in this window."
-        why = (
-            f"No messages in the selected folder arrived in the last {hours} hours, "
-            "so there is nothing to add context to."
-        )
-        remembered = (
-            "No newsletters arrived",
-            "The folder was read",
-            "Figures below come from the data sources",
-        )
-        lead_summary = f"Nothing in the selected folder arrived in the last {hours} hours."
-        lead_why = "The brief reads every message in the folder you named."
-        lead_fact = "Folder was read"
-        section_summary = "That folder had no messages in this window."
-        section_why = "Only the folder you named is read."
-        section_fact = "Other folders were left untouched"
-    else:
-        opening = "Nothing from your sender list arrived in this window."
-        why = (
-            f"No newsletters from your list arrived in the last {hours} hours, "
-            "so there is nothing to add context to."
-        )
-        remembered = (
-            "No newsletters arrived",
-            "The sender list was applied",
-            "Figures below come from the data sources",
-        )
-        lead_summary = f"Nothing from the sender list arrived in the last {hours} hours."
-        lead_why = "The brief only reads the senders you listed."
-        lead_fact = "Sender list applied"
-        section_summary = "Mail from other senders was not opened."
-        section_why = "Only the addresses and domains in your list are read."
-        section_fact = "Other mail was left untouched"
+def _quiet_brief(config: AppConfig, moment: datetime, figures: tuple[Any, ...]) -> Brief:
+    """A real empty day. No placeholder story inside a section."""
+
     return Brief(
         synthetic=False,
         title=config.title,
         edition="Morning brief",
         edition_date=moment.date(),
         read_time_minutes=1,
-        opening_note=opening,
-        why_this_matters=why,
-        top_lines=remembered,
+        opening_note="Nothing new arrived in this window.",
+        why_this_matters="",
+        top_lines=(),
         lead_story=Story(
-            title="No newsletters arrived",
-            summary=lead_summary,
-            why_it_matters=lead_why,
-            key_fact=lead_fact,
+            title="Nothing new arrived in this window.",
+            summary="The mailbox was read. There was nothing new to add.",
+            why_it_matters="The mailbox was read.",
+            key_fact="Mailbox was read",
             source_label="",
             source_url="",
         ),
-        sections=(
-            Section(
-                name="Inbox",
-                stories=(
-                    Story(
-                        title="No matching mail",
-                        summary=section_summary,
-                        why_it_matters=section_why,
-                        key_fact=section_fact,
-                        source_label="",
-                        source_url="",
-                    ),
-                ),
-            ),
-        ),
+        sections=(),
         figures=tuple(figures),
         public_demo=False,
     )
+
+
+def _real_brief_on_disk(path: Path) -> bool:
+    if not path.is_file():
+        return False
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError:
+        return False
+    if "<html" not in text.casefold():
+        return False
+    return 'data-brief="empty"' not in text
 
 
 def run_brief(
@@ -148,6 +115,7 @@ def run_brief(
     article_get: Any | None = None,
     context_get: Any | None = None,
     model_get: Any | None = None,
+    pulse_get: Any | None = None,
 ) -> Path:
     secrets: list[str] = []
     try:
@@ -167,6 +135,7 @@ def run_brief(
             article_get=article_get,
             context_get=context_get,
             model_get=model_get,
+            pulse_get=pulse_get,
         )
     except AlreadySent:
         raise
@@ -194,6 +163,7 @@ def _run(
     article_get: Any | None,
     context_get: Any | None,
     model_get: Any | None,
+    pulse_get: Any | None,
 ) -> Path:
     def note(message: str) -> None:
         LOGGER.info(redact(message, secrets))
@@ -212,6 +182,10 @@ def _run(
                 "No mail was read and no model was called."
             )
 
+    def _read_luma(raw: bytes) -> tuple[LumaEvent, ...]:
+        return events_from_email(raw, berlin_only=config.luma.berlin_only)
+
+    luma_parser = _read_luma if config.luma.enabled else None
     accept_all = config.sender_mode == "folder"
     folders = tuple(
         FolderRead(
@@ -233,6 +207,7 @@ def _run(
             now=moment,
             head=default_head,
             accept_all=accept_all,
+            luma_parser=luma_parser,
         )
     else:
         password = require_secret(MAILBOX_ENV, MAILBOX_ACCOUNT, runner=keychain_runner)
@@ -254,6 +229,7 @@ def _run(
             accept_all=accept_all,
             unread_only=config.mailbox.unread_only,
             folders=folders or None,
+            luma_parser=luma_parser,
         )
     feed_items: list[NewsletterItem] = []
     if config.feeds:
@@ -295,7 +271,10 @@ def _run(
         memory = load_memory(memory_path)
     except StateError as exc:
         raise RunError(str(exc)) from None
-    prepared = drop_seen(prepared, memory, today=today, days=memory_days)
+    if force:
+        note("force: including items already seen")
+    else:
+        prepared = drop_seen(prepared, memory, today=today, days=memory_days)
     trimmed_items, trimmed = _trim_total(prepared, config.max_total_chars)
     note(
         f"messages kept: {collected.kept_messages}; "
@@ -307,6 +286,21 @@ def _run(
         replace(item, item_id=f"m{index}-l1")
         for index, item in enumerate(trimmed_items, start=1)
     )
+    if not numbered and _real_brief_on_disk(config.output_path):
+        note("no new items; left the existing brief in place")
+        return config.output_path
+
+    luma_events = _luma_events(config, collected.luma_events, raw_items)
+    pulse = ()
+    if config.pulse.enabled:
+        pulse = fetch_pulse(
+            hn=config.pulse.hn,
+            hn_limit=config.pulse.hn_limit,
+            subreddits=config.pulse.subreddits,
+            per_subreddit=config.pulse.per_subreddit,
+            timeout=config.pulse.timeout_seconds,
+            get=pulse_get,
+        )
 
     figures = fetch_figures(config.figures, get=figure_get) if config.figures else ()
     mania = config.model_mania
@@ -328,12 +322,9 @@ def _run(
 
     usage = Usage()
     called_model = False
+    brief: Brief | None = None
     if not numbered:
-        brief = replace(
-            _empty_brief(config, moment, figures),
-            input_note=input_note,
-            model_releases=releases,
-        )
+        brief = None
     else:
         provider = resolve_provider(
             config_base_url=config.llm_base_url,
@@ -359,11 +350,7 @@ def _run(
             )
             note(f"items after the small model: {len(model_items)}")
         if not model_items:
-            brief = replace(
-                _empty_brief(config, moment, figures),
-                input_note=input_note,
-                model_releases=releases,
-            )
+            brief = None
         else:
             called_model = True
             feed = NewsletterFeed(
@@ -406,7 +393,17 @@ def _run(
                 model_notes=(),
             )
 
-    html = render_html(brief)
+    if brief is None:
+        if _real_brief_on_disk(config.output_path):
+            note("no new items; left the existing brief in place")
+            return config.output_path
+        brief = replace(
+            _quiet_brief(config, moment, figures),
+            input_note=input_note,
+            model_releases=releases,
+        )
+    brief = replace(brief, luma_events=luma_events, pulse=pulse)
+    html = render_html(brief, audience=config.audience)
     config.output_path.parent.mkdir(parents=True, exist_ok=True)
     # Write only after the link check has passed. A failed check raises above.
     config.output_path.write_text(html, encoding="utf-8")
@@ -433,6 +430,7 @@ def _run(
             subject=config.title,
             html=render_email(brief),
             client_factory=smtp_factory,
+            bcc=config.delivery.bcc,
         )
         sent = True
         note("sent the brief")
@@ -449,6 +447,36 @@ def _run(
         )
         save_memory(memory_path, memory)
     return config.output_path
+
+
+def _luma_events(
+    config: AppConfig,
+    from_mail: tuple[object, ...],
+    items: list[NewsletterItem],
+) -> tuple[LumaEvent, ...]:
+    if not config.luma.enabled:
+        return ()
+    found: list[LumaEvent] = [event for event in from_mail if isinstance(event, LumaEvent)]
+    for item in items:
+        blob = f"{item.title}\n{item.excerpt}"
+        lowered = blob.casefold()
+        if "lu.ma" not in lowered and "luma.com" not in lowered:
+            continue
+        found.extend(
+            events_from_text(
+                blob,
+                berlin_only=config.luma.berlin_only,
+                fallback_title=item.title,
+            )
+        )
+    seen: set[str] = set()
+    kept: list[LumaEvent] = []
+    for event in found:
+        if event.url in seen:
+            continue
+        seen.add(event.url)
+        kept.append(event)
+    return tuple(kept)
 
 
 def _trim_total(items: list[NewsletterItem], max_total_chars: int) -> tuple[list[NewsletterItem], bool]:

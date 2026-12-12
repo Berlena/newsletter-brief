@@ -59,11 +59,6 @@ NUMBER_BG = "#dde4d9"
 NUMBER_FG = "#25324b"
 HEADER_BAR = "#dce5ee"
 
-_NUMBER = re.compile(r"^(?:[$€£])?\d[\d,]*(?:\.\d+)?%?$")
-_UNIT = {"billion", "million", "trillion"}
-_ACRONYM = re.compile(r"^[A-Z]{2,}[A-Z0-9-]*$")
-
-
 def pill_colors(index: int) -> tuple[str, str]:
     """Background and text for the section at this position. The palette cycles."""
 
@@ -81,64 +76,32 @@ def section_anchor(name: str, index: int, used: set[str]) -> str:
     return slug
 
 
-def _core(token: str) -> str:
-    return token.strip(".,;:!?“”\"'()[]")
+_LABEL_PREFIX = re.compile(
+    r"^(?:why it matters|why this matters|key fact|context)\s*[.:;\-–—]\s*",
+    re.IGNORECASE,
+)
 
 
-def _is_number(token: str) -> bool:
-    return _NUMBER.fullmatch(_core(token)) is not None
+def strip_labels(text: str) -> str:
+    """Drop a repeated boilerplate prefix such as ``Why it matters.`` or ``Key fact.``."""
 
-
-def _is_unit(token: str) -> bool:
-    return _core(token).casefold() in _UNIT
-
-
-def _is_name(token: str) -> bool:
-    """All-caps tokens such as ECB or USDC. Ordinary capitalized words stay plain."""
-
-    core = _core(token)
-    return _ACRONYM.fullmatch(core) is not None
-
-
-def _bold(text: str, *, email: bool) -> str:
-    if email:
-        return f'<b style="font-weight:600">{text}</b>'
-    return f"<b>{text}</b>"
+    cleaned = " ".join(text.split())
+    while True:
+        stripped = _LABEL_PREFIX.sub("", cleaned).strip()
+        if stripped == cleaned:
+            return cleaned
+        cleaned = stripped
 
 
 def emphasize(text: str, *, email: bool = False) -> str:
-    """Escape text, then bold numbers and names only.
+    """Escape text without bolding acronyms or numbers.
 
-    A number and a following unit such as "1.8 million" stay one phrase so the
-    words are still readable as a unit.
+    ``email`` is kept so callers do not change. The page and the message use
+    one weight for the sentence.
     """
 
-    escaped = escape(text)
-    tokens = re.split(r"(\s+)", escaped)
-    out: list[str] = []
-    index = 0
-    while index < len(tokens):
-        token = tokens[index]
-        if not token or token.isspace():
-            out.append(token)
-            index += 1
-            continue
-        if (
-            _is_number(token)
-            and index + 2 < len(tokens)
-            and tokens[index + 1].isspace()
-            and _is_unit(tokens[index + 2])
-        ):
-            phrase = token + tokens[index + 1] + tokens[index + 2]
-            out.append(_bold(phrase, email=email))
-            index += 3
-            continue
-        if _is_number(token) or _is_name(token):
-            out.append(_bold(token, email=email))
-        else:
-            out.append(token)
-        index += 1
-    return "".join(out)
+    del email
+    return escape(strip_labels(text))
 
 
 def short_figure_label(figure: Figure) -> str:

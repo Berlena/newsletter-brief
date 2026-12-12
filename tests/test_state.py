@@ -66,6 +66,37 @@ class StateTests(unittest.TestCase):
             save_memory(path, memory)
             self.assertTrue(load_memory(path).already_sent(TODAY))
 
+    def test_message_id_is_remembered_and_skipped_until_force_drops_it(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "state.json"
+            memory = load_memory(path)
+            seen = _item("A fresh headline", "https://harbor-daily.example/fresh")
+            seen = type(seen)(
+                item_id=seen.item_id,
+                publication=seen.publication,
+                topic=seen.topic,
+                title=seen.title,
+                excerpt=seen.excerpt,
+                source_url=seen.source_url,
+                published_at=seen.published_at,
+                message_id="<letter-1@harbor-daily.example>",
+            )
+            remember(memory, [seen], [], today=TODAY, days=2, sent=False)
+            save_memory(path, memory)
+            loaded = load_memory(path)
+            again = type(seen)(
+                item_id=seen.item_id,
+                publication=seen.publication,
+                topic=seen.topic,
+                title="Completely different headline",
+                excerpt=seen.excerpt,
+                source_url="https://harbor-daily.example/other",
+                published_at=seen.published_at,
+                message_id="<Letter-1@harbor-daily.example>",
+            )
+            self.assertEqual([], drop_seen([again], loaded, today=TODAY, days=2))
+            self.assertEqual(1, len(loaded.message_ids))
+
     def test_state_file_name_is_gitignored(self) -> None:
         text = Path(__file__).resolve().parents[1].joinpath(".gitignore").read_text(encoding="utf-8")
         self.assertIn("state.json", text)

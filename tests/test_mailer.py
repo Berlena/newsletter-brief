@@ -63,6 +63,23 @@ class MailerTests(unittest.TestCase):
         self.assertIn("<p>Hello</p>", rendered)
         self.assertNotIn("mailbox-secret-value", "\n".join(records))
 
+    def test_bcc_is_set_without_replacing_the_to_address(self) -> None:
+        fake = FakeSMTP()
+        send_brief(
+            host="smtp.example",
+            port=587,
+            user="you@example.com",
+            password="mailbox-secret-value",
+            recipient="you@example.com",
+            subject="Your Morning Brief",
+            html="<p>Hello</p>",
+            bcc=("partner@example.com", "friend@example.com"),
+            client_factory=lambda host, port: fake,
+        )
+        self.assertEqual("you@example.com", fake.message["To"])
+        self.assertEqual("partner@example.com, friend@example.com", fake.message["Bcc"])
+        self.assertNotIn("partner@example.com", fake.message["To"])
+
     def test_send_failure_does_not_include_the_password(self) -> None:
         class Boom(FakeSMTP):
             def login(self, user: str, password: str) -> None:

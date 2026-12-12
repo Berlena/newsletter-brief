@@ -21,6 +21,8 @@ newsletter_brief/feeds.py
 newsletter_brief/figures.py
 newsletter_brief/http_get.py
 newsletter_brief/inbox.py
+newsletter_brief/luma.py
+newsletter_brief/pulse.py
 newsletter_brief/inputs.py
 newsletter_brief/email_html.py
 newsletter_brief/mailer.py
@@ -61,6 +63,8 @@ tests/test_config.py
 tests/test_figures.py
 tests/test_inbox.py
 tests/test_inputs.py
+tests/test_luma.py
+tests/test_pulse.py
 tests/test_mailer.py
 tests/test_provider.py
 tests/test_renderer.py

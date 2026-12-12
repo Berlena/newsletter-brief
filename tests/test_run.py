@@ -99,23 +99,26 @@ class RunTests(unittest.TestCase):
             logger.removeHandler(handler)
 
         self.assertIn("Your Morning Brief", html)
-        self.assertIn("Why this matters", html)
         self.assertIn("city services and climate", html)
         self.assertIn('id="figures"', html)
         self.assertIn("1.1000", html)
         self.assertIn("unavailable", html)
         self.assertIn("2,000", html)
         self.assertIn("Library budget vote", html)
-        self.assertIn("Match at the small ground", html)
-        self.assertIn('<details class="story-card">', html)
-        self.assertIn("<summary>", html)
-        self.assertNotIn("<script", html)
+        self.assertIn("https://north-stand.example/saturday-ground", html)
+        self.assertIn('class="story"', html)
+        self.assertIn(">Radar<", html)
+        self.assertIn("Expand all", html)
+        self.assertNotIn("Why it matters.", html)
+        self.assertNotIn("Key fact.", html)
+        self.assertNotIn("<script>alert", html)
         self.assertNotIn("Public demo", html)
         self.assertIn("Source check", html)
         self.assertIn("https://harbor-daily.example/library-vote", html)
         self.assertIn("https://quiet-shelf.example/three-novels", html)
         self.assertIn(MODEL_NUMBER, html)
-        box = html[html.index('id="figures"') : html.index("</aside>", html.index('id="figures"'))]
+        start = html.index('id="figures"')
+        box = html[start : html.index("</section>", start)]
         self.assertNotIn(MODEL_NUMBER, box)
         self.assertNotIn(API_KEY, html)
         self.assertNotIn(MAILBOX_SECRET, html)
@@ -185,7 +188,10 @@ class RunTests(unittest.TestCase):
             html = (root / "brief.html").read_text(encoding="utf-8")
         self.assertEqual(0, result)
         self.assertEqual([], called)
-        self.assertIn("No newsletters arrived", html)
+        self.assertIn("Nothing new arrived", html)
+        self.assertIn('data-brief="empty"', html)
+        self.assertNotIn("No newsletters arrived", html)
+        self.assertNotIn('class="story"', html)
         self.assertIn("unavailable", html)
 
     def test_mail_without_a_key_writes_nothing(self) -> None:
@@ -376,7 +382,7 @@ class RunTests(unittest.TestCase):
             finally:
                 logger.removeHandler(handler)
             html = (root / "brief.html").read_text(encoding="utf-8")
-            self.assertIn("Reactions", html)
+            self.assertIn("main vote", html)
             assert responses.request is not None
             payload = json.loads(responses.request["messages"][1]["content"])  # type: ignore[index]
             self.assertIn(url, [item["source_url"] for item in payload["items"]])
@@ -409,6 +415,64 @@ class RunTests(unittest.TestCase):
                     )
             self.assertIn("absent from the input feed", str(caught.exception))
             self.assertFalse((root / "brief.html").exists())
+
+    def test_a_rerun_with_no_new_mail_keeps_the_brief_unless_forced(self) -> None:
+        responses = FakeResponses(json.dumps(sample_edition()))
+        records: list[str] = []
+        handler = logging.Handler()
+        handler.emit = lambda record: records.append(record.getMessage())  # type: ignore[method-assign]
+        logger = logging.getLogger("newsletter_brief")
+        logger.addHandler(handler)
+        logger.setLevel(logging.INFO)
+        try:
+            with tempfile.TemporaryDirectory() as temp:
+                root = Path(temp)
+                mail = root / "mail"
+                write_sample_mail(mail)
+                config_path = root / "config.toml"
+                config_path.write_text(SAMPLE_CONFIG + '\n[memory]\npath = "state.json"\ndays = 2\n', encoding="utf-8")
+                env = {"LLM_API_KEY": API_KEY, "LLM_MODEL": "mock-model"}
+                with (
+                    patch.dict(os.environ, env, clear=False),
+                    patch("newsletter_brief.figures._http_get", side_effect=figure_bytes),
+                    patch("newsletter_brief.run.datetime", FrozenDateTime),
+                ):
+                    config = load_config(config_path)
+                    run_brief(
+                        config,
+                        eml_dir=mail,
+                        send=True,
+                        now=FROZEN,
+                        client=SimpleNamespace(chat=SimpleNamespace(completions=responses)),
+                    )
+                    first = (root / "brief.html").read_text(encoding="utf-8")
+                    self.assertNotIn('data-brief="empty"', first)
+                    calls_after_first = responses.request is not None
+                    responses.request = None
+                    run_brief(
+                        config,
+                        eml_dir=mail,
+                        send=True,
+                        now=FROZEN,
+                        client=SimpleNamespace(chat=SimpleNamespace(completions=responses)),
+                    )
+                    second = (root / "brief.html").read_text(encoding="utf-8")
+                    self.assertEqual(first, second)
+                    self.assertIsNone(responses.request)
+                    run_brief(
+                        config,
+                        eml_dir=mail,
+                        send=True,
+                        now=FROZEN,
+                        force=True,
+                        client=SimpleNamespace(chat=SimpleNamespace(completions=responses)),
+                    )
+                    self.assertIsNotNone(responses.request)
+                    self.assertTrue(calls_after_first)
+        finally:
+            logger.removeHandler(handler)
+        self.assertTrue(any("left the existing brief" in line for line in records))
+        self.assertTrue(any("including items already seen" in line for line in records))
 
 
 if __name__ == "__main__":

@@ -11,7 +11,7 @@ You can also point the same program at your own mailbox.
 [Live synthetic demo](https://berlena.github.io/newsletter-brief/) ·
 [Publication boundary](PUBLICATION_BOUNDARY.md) · MIT licensed
 
-![A synthetic Newsletter Brief edition: numbered facts, a big story, section pills and a markets line you can open](docs/screenshot.png)
+![the gist: a weekend-style morning brief with the glasses mascot, five things to know, and a Radar tab](docs/screenshot.png)
 
 Every publication, person, excerpt and link in that screenshot is fictional.
 
@@ -181,13 +181,17 @@ export NEWSLETTER_BRIEF_MAILBOX_PASSWORD="the-app-password"
 python -m newsletter_brief run --config config.toml
 ```
 
-The page is one HTML file, one column. Facts are numbered. Story cards are
-open. Markets stays on one line until you open it. Events still open and
-close. The type is Lena Air, then Arial and Helvetica. If Lena Air does not load,
-Arial is used. The colors are navy, slate blue, paper, and sage. The file
-does not need a network connection after it has been written.
+The page is one HTML file called the gist. Body type is Lena Air at 18px,
+weight 400. Headings are weight 500. If Lena Air does not load, the browser
+uses a system face. The top items and the big story are open. Category
+stories start closed: the headline and the source stay visible, and a click
+opens the rest. Expand all sits next to the light/dark control. Markets,
+Model Mania, the HN and Reddit pulse, and Luma Berlin share one Radar grid.
+The glasses take the color of the section in view, and of a Radar box while
+the pointer is over it. The file does not need a network connection after it
+has been written.
 
-![A synthetic own-inbox brief: numbered facts, open story cards, a model list from fixture data, and sample figures behind a markets line](docs/own-inbox-example.png)
+![An earlier own-inbox sample. The current page uses the gist layout above.](docs/own-inbox-example.png)
 
 The words in that picture are fictional. The figure values are sample numbers
 from a test, not a live quote. Bitcoin is "unavailable" on purpose.
@@ -198,7 +202,15 @@ unless the folder has no matching mail.
 
 6. Optional: email the file to yourself. In `config.toml`, set
 `delivery.enabled` to true and set the SMTP host. The program uses the same
-login and the same app password. Leave it false if you only want the file.
+login and the same app password. Add addresses under `delivery.bcc` when you
+want a partner or a friend to receive it without seeing each other's
+addresses. Leave delivery false if you only want the file.
+
+Luma invites in the mailbox become Berlin tickets. The box is left out when
+there are none, and a macro date such as a Fed meeting is not a ticket.
+`[pulse]` fetches Hacker News and Reddit. It is off until `enabled` is true.
+If one of those sites is down, that source is skipped and the brief still
+writes.
 
 7. Optional: run it every morning on your own computer. That keeps the
 password on the machine. Use the computer's local clock, not a UTC hour, so
@@ -383,9 +395,15 @@ facts = 5
 max_cards = 3
 ```
 
-A small JSON file remembers recent headlines and links so the next run can
-skip them. The default is two days, at `output/state.json`, which is
-gitignored. Delete the file if you want those items back.
+A small JSON file remembers recent headlines, links, and Message-IDs so the
+next run can skip them. Message-IDs matter when `unread_only` is false,
+because those letters stay unread and would otherwise be summarized again.
+The headline window defaults to two days. Message-IDs are kept for 21 days.
+The file is `output/state.json`, which is gitignored. `--force` reads the
+mail again even when those ids are already stored. If a later run finds
+nothing new, it leaves the existing `brief.html` in place instead of
+replacing it with an empty page. Delete the state file if you want those
+items back.
 
 ```toml
 [memory]
@@ -409,7 +427,12 @@ Optional two-step mode: set `LLM_SMALL_MODEL`, or `small_model` under `[llm]`.
 That model reads each item and returns a few facts plus a relevance score.
 Items under `relevance_min` (default 40) are dropped. The main model then
 writes the brief. Both calls use the same base URL and the same key. Leave
-the small model unset and there is only one call, as before.
+the small model unset and there is only one call, as before. If the small
+model's answer is malformed, or it scores every item below the line, the
+run keeps the original items and still writes the brief.
+
+German items stay in German. The page does not bold stray acronyms or
+numbers, and it does not prefix lines with "Why it matters." or "Key fact."
 
 Mistral, as one EU-hosted API, is the same shape of settings as in the setup
 section above. Put the smaller model name in `LLM_SMALL_MODEL` if you want
