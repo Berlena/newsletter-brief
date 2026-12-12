@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import sys
 from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
@@ -51,6 +52,7 @@ from newsletter_brief.synthesis import (
 )
 
 LOGGER = logging.getLogger("newsletter_brief")
+TEXT_CAP_NOTICE = "Some stories were left out because the text cap was reached."
 
 
 class RunError(RuntimeError):
@@ -316,9 +318,9 @@ def _run(
         now=moment,
         get=model_get,
     )
-    input_note = ""
     if trimmed or collected.trimmed:
-        input_note = "Some stories were left out because the text cap was reached."
+        note(TEXT_CAP_NOTICE)
+        print(TEXT_CAP_NOTICE, file=sys.stderr)
 
     usage = Usage()
     called_model = False
@@ -388,7 +390,6 @@ def _run(
                 title=config.title,
                 figures=figures,
                 public_demo=False,
-                input_note=input_note,
                 model_releases=bind_notes(releases, brief.model_notes),
                 model_notes=(),
             )
@@ -399,7 +400,6 @@ def _run(
             return config.output_path
         brief = replace(
             _quiet_brief(config, moment, figures),
-            input_note=input_note,
             model_releases=releases,
         )
     brief = replace(brief, luma_events=luma_events, pulse=pulse)

@@ -518,7 +518,6 @@ footer { margin-top: 56px; border-top: 1px solid var(--line); padding: 26px 0 40
 .foot .sig .mascot { width: 32px; height: 32px; }
 .foot b { color: var(--ink); font-weight: 500; }
 .foot .mono { font-size: 11.5px; color: var(--ink3); }
-.foot-note { margin: 8px 0 0; }
 @media (max-width: 860px) {
   .top3-grid, .grid2 { grid-template-columns: 1fr; }
   .mast { flex-direction: column; align-items: flex-start; gap: 18px; }
@@ -1106,11 +1105,6 @@ def render_html(
     else:
         title = f"the gist · {brief.title}"
         marker = ' data-brief="empty"' if quiet else ""
-    footer_note = ""
-    if not demo and brief.input_note:
-        footer_note = (
-            f'  <div class="wrap"><p class="foot-note mono">{escape(brief.input_note)}</p></div>\n'
-        )
     empty_attr = marker
     tagline = _tagline(subtitle)
     return (
@@ -1177,7 +1171,6 @@ def render_html(
         f"<span><b>the gist</b> · {audience_html}</span></span>\n"
         f'    <span class="mono">{escape(_date_bits(day))} · {escape(_edition_kind(day))}</span>\n'
         "  </div>\n"
-        f"{footer_note}"
         "</footer>\n"
         f"{_SCRIPT}\n"
         "</body>\n</html>\n"
