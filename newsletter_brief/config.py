@@ -42,6 +42,8 @@ _KNOWN_SECTIONS = {
     "edition",
     "context",
     "model_mania",
+    "luma",
+    "pulse",
 }
 _DAY_WORDS = {"weekday", "sat", "sun", "weekend"}
 
@@ -103,6 +105,23 @@ class DeliveryConfig:
     smtp_host: str
     smtp_port: int
     to: str
+    bcc: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class LumaConfig:
+    enabled: bool = True
+    berlin_only: bool = True
+
+
+@dataclass(frozen=True, slots=True)
+class PulseConfig:
+    enabled: bool = False
+    hn: bool = True
+    hn_limit: int = 4
+    subreddits: tuple[str, ...] = ("berlin", "startups", "technology", "programming")
+    per_subreddit: int = 2
+    timeout_seconds: int = 8
 
 
 @dataclass(frozen=True, slots=True)
@@ -145,6 +164,9 @@ class AppConfig:
     small_model: str | None = None
     relevance_min: int = 40
     model_mania: ModelManiaConfig = ModelManiaConfig()
+    audience: str = "curated for Lena & friends"
+    luma: LumaConfig = LumaConfig()
+    pulse: PulseConfig = PulseConfig()
 
 
 def _text(value: Any, path: str, *, maximum: int) -> str:
@@ -216,11 +238,16 @@ def load_config(path: Path) -> AppConfig:
         raise ConfigError("config must be a table")
     _reject_forbidden(raw, "config")
 
-    unknown = sorted(set(raw) - _KNOWN_SECTIONS - {"title"})
+    unknown = sorted(set(raw) - _KNOWN_SECTIONS - {"title", "audience"})
     if unknown:
         raise ConfigError("unknown config fields: " + ", ".join(unknown))
 
     title = _text(raw.get("title", "Your Morning Brief"), "title", maximum=80)
+    audience = _text(
+        raw.get("audience", "curated for Lena & friends"),
+        "audience",
+        maximum=80,
+    )
     mailbox_raw = raw.get("mailbox")
     if not isinstance(mailbox_raw, dict):
         raise ConfigError("mailbox must be a table")
@@ -351,6 +378,9 @@ def load_config(path: Path) -> AppConfig:
         small_model=small_model,
         relevance_min=relevance_min,
         model_mania=model_mania,
+        audience=audience,
+        luma=_luma(raw.get("luma")),
+        pulse=_pulse(raw.get("pulse")),
     )
 
 
@@ -711,11 +741,21 @@ def _edition(value: Any) -> tuple[int, int]:
     return facts, cards
 
 
+def _address(value: Any, path: str) -> str:
+    text = _text(value, path, maximum=200)
+    if "@" not in text or any(char.isspace() for char in text):
+        raise ConfigError(f"{path} must be an email address")
+    return text
+
+
 def _delivery(value: Any, mailbox_user: str) -> DeliveryConfig:
     if value is None:
         return DeliveryConfig(enabled=False, smtp_host="", smtp_port=587, to=mailbox_user)
     if not isinstance(value, dict):
         raise ConfigError("delivery must be a table")
+    extra = set(value) - {"enabled", "smtp_host", "smtp_port", "to", "bcc"}
+    if extra:
+        raise ConfigError("unknown fields in delivery: " + ", ".join(sorted(extra)))
     enabled = value.get("enabled", False)
     if not isinstance(enabled, bool):
         raise ConfigError("delivery.enabled must be true or false")
@@ -732,6 +772,72 @@ def _delivery(value: Any, mailbox_user: str) -> DeliveryConfig:
         raise ConfigError("delivery.smtp_host is required when delivery is enabled")
     if enabled and "@" not in recipient:
         raise ConfigError("delivery.to must be the address that receives the brief")
+    hidden = value.get("bcc", [])
+    if not isinstance(hidden, list):
+        raise ConfigError("delivery.bcc must be a list of addresses")
+    if len(hidden) > 20:
+        raise ConfigError("delivery.bcc must contain at most 20 addresses")
+    bcc = tuple(_address(item, f"delivery.bcc[{index}]") for index, item in enumerate(hidden))
     return DeliveryConfig(
-        enabled=enabled, smtp_host=smtp_host, smtp_port=smtp_port, to=recipient
+        enabled=enabled,
+        smtp_host=smtp_host,
+        smtp_port=smtp_port,
+        to=recipient,
+        bcc=bcc,
+    )
+
+
+def _flag(value: Any, path: str) -> bool:
+    if not isinstance(value, bool):
+        raise ConfigError(f"{path} must be true or false")
+    return value
+
+
+def _luma(value: Any) -> LumaConfig:
+    if value is None:
+        return LumaConfig()
+    if not isinstance(value, dict):
+        raise ConfigError("luma must be a table")
+    extra = set(value) - {"enabled", "berlin_only"}
+    if extra:
+        raise ConfigError("unknown fields in luma: " + ", ".join(sorted(extra)))
+    return LumaConfig(
+        enabled=_flag(value.get("enabled", True), "luma.enabled"),
+        berlin_only=_flag(value.get("berlin_only", True), "luma.berlin_only"),
+    )
+
+
+_SUBREDDIT = re.compile(r"^[A-Za-z0-9_]{2,21}$")
+
+
+def _pulse(value: Any) -> PulseConfig:
+    if value is None:
+        return PulseConfig()
+    if not isinstance(value, dict):
+        raise ConfigError("pulse must be a table")
+    extra = set(value) - {"enabled", "hn", "hn_limit", "subreddits", "per_subreddit", "timeout_seconds"}
+    if extra:
+        raise ConfigError("unknown fields in pulse: " + ", ".join(sorted(extra)))
+    names = value.get("subreddits", ["berlin", "startups", "technology", "programming"])
+    if not isinstance(names, list):
+        raise ConfigError("pulse.subreddits must be a list")
+    if len(names) > 8:
+        raise ConfigError("pulse.subreddits must contain at most 8 names")
+    cleaned: list[str] = []
+    for index, item in enumerate(names):
+        name = _text(item, f"pulse.subreddits[{index}]", maximum=21)
+        if _SUBREDDIT.fullmatch(name) is None:
+            raise ConfigError(f"pulse.subreddits[{index}] must be a subreddit name")
+        cleaned.append(name)
+    return PulseConfig(
+        enabled=_flag(value.get("enabled", False), "pulse.enabled"),
+        hn=_flag(value.get("hn", True), "pulse.hn"),
+        hn_limit=_whole(value.get("hn_limit", 4), "pulse.hn_limit", minimum=0, maximum=20),
+        subreddits=tuple(cleaned),
+        per_subreddit=_whole(
+            value.get("per_subreddit", 2), "pulse.per_subreddit", minimum=0, maximum=10
+        ),
+        timeout_seconds=_whole(
+            value.get("timeout_seconds", 8), "pulse.timeout_seconds", minimum=2, maximum=30
+        ),
     )

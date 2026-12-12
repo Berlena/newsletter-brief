@@ -108,14 +108,15 @@ class MarketsFallbackTests(unittest.TestCase):
         self.assertRegex(stripped, r'class="sum-label wine"[^>]*style="[^"]*display:none')
         self.assertNotIn("Show the figures", stripped)
 
-    def test_page_toggle_is_closed_until_the_reader_opens_it(self) -> None:
+    def test_page_shows_markets_without_a_toggle(self) -> None:
         html = render_html(_brief())
-        self.assertIn('<details class="markets-toggle">', html)
-        self.assertNotIn('<details class="markets-toggle" open', html)
-        self.assertIn("EUR/USD 1.1000", html)
-        self.assertIn(">Show<", html)
-        self.assertIn(">Hide<", html)
+        self.assertIn('id="figures"', html)
+        self.assertIn("EUR / USD", html)
+        self.assertIn("1.1000", html)
+        self.assertNotIn(">Show<", html)
+        self.assertNotIn(">Hide<", html)
         self.assertIn("Not written by the summary.", html)
+        self.assertIn(">Radar<", html)
 
 
 class ManySectionTests(unittest.TestCase):
@@ -126,27 +127,32 @@ class ManySectionTests(unittest.TestCase):
             markers = [f">{escape(name)}<" for name in NAMES]
             positions = [html.index(marker) for marker in markers]
             self.assertEqual(sorted(positions), positions)
-            backgrounds = []
-            for name in NAMES:
-                label = escape(name)
-                match = re.search(
-                    rf"background:(#[0-9a-fA-F]{{6}});color:#[0-9a-fA-F]{{6}}[^>]*>{re.escape(label)}<",
-                    html,
-                )
-                self.assertIsNotNone(match, name)
-                assert match is not None
-                backgrounds.append(match.group(1).lower())
-            self.assertEqual(PILL_COLORS[0][0], backgrounds[0])
-            self.assertEqual(PILL_COLORS[1][0], backgrounds[1])
-            self.assertEqual(PILL_COLORS[0][0], backgrounds[2])
-            self.assertEqual(PILL_COLORS[1][0], backgrounds[7])
+        backgrounds = []
+        for name in NAMES:
+            label = escape(name)
+            match = re.search(
+                rf"background:(#[0-9a-fA-F]{{6}});color:#[0-9a-fA-F]{{6}}[^>]*>{re.escape(label)}<",
+                email,
+            )
+            self.assertIsNotNone(match, name)
+            assert match is not None
+            backgrounds.append(match.group(1).lower())
+        self.assertEqual(PILL_COLORS[0][0], backgrounds[0])
+        self.assertEqual(PILL_COLORS[1][0], backgrounds[1])
+        self.assertEqual(PILL_COLORS[0][0], backgrounds[2])
+        self.assertEqual(PILL_COLORS[1][0], backgrounds[7])
+        self.assertIn("--ai:", page)
+        self.assertIn("--fin:", page)
+        self.assertIn("--mkt:", page)
         self.assertIn("Lena Air", page)
         self.assertIn("Lena Air", email)
         self.assertNotIn("Inter", page)
         self.assertNotIn("Inter", email)
-        self.assertIn(LIGHT["ink"], page)
-        self.assertIn(NUMBER_BG, page)
-        self.assertIn("#dce5ee", page)
+        self.assertIn("#232730", page)
+        self.assertIn("#7c93c3", page)
+        self.assertIn(LIGHT["ink"], email)
+        self.assertIn(NUMBER_BG, email)
+        self.assertIn("#dce5ee", email)
         self.assertNotIn("#4a1028", page)
         self.assertNotIn("#d0e79b", page)
 
@@ -156,9 +162,9 @@ class ManySectionTests(unittest.TestCase):
         self.assertIn('<div class="num"', html)
         self.assertIn('class="sum-label wine"', html)
         self.assertIn('class="markets-compact wine"', html)
-        self.assertIn('class="label"', html)
-        self.assertIn("Why it matters.", html)
-        self.assertIn("Key fact.", html)
+        self.assertNotIn("Why it matters.", html)
+        self.assertNotIn("Key fact.", html)
+        self.assertIn("It belongs in the brief.", html)
         dark = html.split("prefers-color-scheme: dark", 1)[1]
         for color in (DARK["paper"], DARK["ink"], DARK["muted"], DARK["clay"], NUMBER_BG, NUMBER_FG):
             self.assertIn(color, dark)

@@ -29,6 +29,15 @@ class ConfigTests(unittest.TestCase):
         self.assertEqual(2, config.memory.days)
         self.assertFalse(config.model_mania.enabled)
         self.assertEqual(60, config.model_mania.window_hours)
+        self.assertEqual("curated for Lena & friends", config.audience)
+        self.assertEqual((), config.delivery.bcc)
+        self.assertTrue(config.luma.enabled)
+        self.assertTrue(config.luma.berlin_only)
+        self.assertFalse(config.pulse.enabled)
+        self.assertEqual(
+            ("berlin", "startups", "technology", "programming"),
+            config.pulse.subreddits,
+        )
 
     def test_hours_default_when_omitted(self) -> None:
         text = """
@@ -240,6 +249,30 @@ huggingface_min_likes = 250
         self.assertEqual(250, config.model_mania.huggingface_min_likes)
         with self.assertRaisesRegex(ConfigError, "at most 6|between 1 and 6"):
             load_config(self._write(text + "\nmax_models = 12\n"))
+
+    def test_bcc_addresses_and_a_bad_subreddit_are_checked(self) -> None:
+        text = """
+[mailbox]
+host = "imap.example"
+user = "you@example.com"
+[senders]
+allow = ["news.example"]
+[output]
+path = "brief.html"
+[delivery]
+enabled = false
+bcc = ["partner@example.com"]
+[pulse]
+enabled = true
+subreddits = ["berlin", "startups"]
+"""
+        config = load_config(self._write(text))
+        self.assertEqual(("partner@example.com",), config.delivery.bcc)
+        self.assertTrue(config.pulse.enabled)
+        self.assertEqual(("berlin", "startups"), config.pulse.subreddits)
+        bad = text.replace('subreddits = ["berlin", "startups"]', 'subreddits = ["not a name"]')
+        with self.assertRaisesRegex(ConfigError, "subreddit"):
+            load_config(self._write(bad))
 
     def _write(self, text: str) -> Path:
         import tempfile

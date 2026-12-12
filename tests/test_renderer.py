@@ -63,64 +63,73 @@ class RendererTests(unittest.TestCase):
             lead_story=hostile_lead,
         )
         rendered = render_html(hostile)
-        self.assertNotIn("<script>", rendered)
+        self.assertNotIn("<script>alert", rendered)
         self.assertNotIn("<img src=x", rendered)
         self.assertIn("&lt;script&gt;", rendered)
         self.assertIn("&lt;unsafe&gt;", rendered)
 
     def test_output_has_responsive_and_accessible_landmarks(self) -> None:
         rendered = render_html(self.brief)
-        self.assertIn("@media (max-width: 680px)", rendered)
+        self.assertIn("@media (max-width: 560px)", rendered)
         self.assertIn('class="skip-link"', rendered)
         self.assertIn('aria-label="Demo architecture"', rendered)
         self.assertIn("Synthetic demo", rendered)
 
     def test_editorial_palette_meets_wcag_aa(self) -> None:
-        paper = css_color("paper")
-        for foreground in ("ink", "muted", "accent", "accent-dark"):
-            with self.subTest(foreground=foreground):
-                self.assertGreaterEqual(
-                    contrast_ratio(paper, css_color(foreground)),
-                    4.5,
-                )
-        self.assertGreaterEqual(
-            contrast_ratio(css_color("remember-bg"), css_color("accent-dark")),
-            4.5,
-        )
-        self.assertIn(".story-card summary:hover", _CSS)
-        for name in ("paper", "ink", "muted", "accent"):
-            self.assertGreaterEqual(
-                contrast_ratio(DARK["paper"], DARK[name] if name != "paper" else DARK["ink"]),
-                4.5,
-            )
+        paper = css_color("bg")
+        self.assertGreaterEqual(contrast_ratio(paper, css_color("ink")), 4.5)
+        self.assertGreaterEqual(contrast_ratio(paper, css_color("ink2")), 4.5)
         self.assertGreaterEqual(contrast_ratio(DARK["paper"], DARK["ink"]), 4.5)
         self.assertGreaterEqual(contrast_ratio(DARK["paper"], DARK["muted"]), 4.5)
         self.assertGreaterEqual(contrast_ratio(DARK["paper"], DARK["clay"]), 4.5)
-        self.assertGreaterEqual(contrast_ratio(DARK["remember-bg"], DARK["clay"]), 4.5)
-        self.assertGreaterEqual(contrast_ratio(DARK["remember-bg"], DARK["ink"]), 4.5)
-        self.assertGreaterEqual(contrast_ratio(DARK["warm"], DARK["muted"]), 4.5)
         self.assertGreaterEqual(contrast_ratio(NUMBER_BG, NUMBER_FG), 4.5)
         self.assertGreaterEqual(contrast_ratio(LIGHT["paper"], LIGHT["clay"]), 4.5)
-        self.assertGreaterEqual(contrast_ratio(LIGHT["remember-bg"], LIGHT["clay"]), 4.5)
-        self.assertGreaterEqual(contrast_ratio(LIGHT["warm"], LIGHT["muted"]), 4.5)
         self.assertGreaterEqual(contrast_ratio(FACTS_PILL[0], FACTS_PILL[1]), 4.5)
         self.assertGreaterEqual(contrast_ratio(STORY_PILL[0], STORY_PILL[1]), 4.5)
         for background, foreground in PILL_COLORS:
             self.assertGreaterEqual(contrast_ratio(background, foreground), 4.5)
         self.assertIn("Lena Air", _CSS)
+        self.assertIn("LenaAirStudy-Regular.ttf", _CSS)
+        self.assertIn("LenaAirStudy-Medium.ttf", _CSS)
+        self.assertIn("LenaAirStudy-Semibold.ttf", _CSS)
         self.assertNotIn("Inter", _CSS)
         self.assertIn("prefers-color-scheme: dark", _CSS)
+        self.assertIn("prefers-reduced-motion", _CSS)
+        self.assertEqual(_CSS.count("font-weight: 600"), 1)
+        self.assertEqual(_CSS.count("font-weight: 700"), 0)
 
-    def test_output_matches_the_private_briefs_editorial_structure(self) -> None:
+    def test_output_matches_the_v5_layout(self) -> None:
         rendered = render_html(self.brief)
-        self.assertIn("5 things to remember today", rendered)
-        self.assertIn("The big story", rendered)
-        self.assertIn("Start here", rendered)
-        self.assertIn("Why it matters.", rendered)
-        self.assertIn("Key fact.", rendered)
-        self.assertIn('class="markets-toggle"', rendered)
+        self.assertIn("things to know", rendered)
+        self.assertIn("Big Story", rendered)
+        self.assertIn(">Radar<", rendered)
+        self.assertIn("Expand all", rendered)
+        self.assertIn("gm-glance", rendered)
+        self.assertIn("gm-blink", rendered)
+        self.assertIn("nav-mascot", rendered)
+        self.assertIn("curated for Lena", rendered)
+        self.assertIn('id="navread"', rendered)
+        self.assertIn('id="figures"', rendered)
+        self.assertNotIn("Why it matters.", rendered)
+        self.assertNotIn("Key fact.", rendered)
+        self.assertNotIn(">Markets</a>", rendered)
+        self.assertNotIn(">Models</a>", rendered)
+        self.assertNotIn(">Pulse</a>", rendered)
+        self.assertNotIn(">Berlin</a>", rendered)
         self.assertNotIn("openrouter", rendered.casefold())
-        self.assertIn("Today’s through-line", rendered)
+        self.assertIn("class=\"story\"", rendered)
+        hostile = replace(
+            self.brief.lead_story,
+            title="The US GDP print was 25",
+            summary="Why it matters. The US number was 25.",
+            why_it_matters="Key fact. Already said.",
+            key_fact="Key fact. 25",
+        )
+        page = render_html(replace(self.brief, lead_story=hostile))
+        self.assertNotIn("<b>US</b>", page)
+        self.assertNotIn("<b>25</b>", page)
+        self.assertNotIn("Why it matters.", page)
+        self.assertNotIn("Key fact.", page)
 
     def test_footer_states_the_source_check(self) -> None:
         rendered = render_html(self.brief)

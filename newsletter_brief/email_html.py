@@ -101,6 +101,18 @@ def _gap(height: int) -> str:
     )
 
 
+def _plain_line(text: str, *duplicates: str) -> str:
+    shown = emphasize(text, email=True)
+    if not shown:
+        return ""
+    if any(shown == emphasize(other, email=True) for other in duplicates):
+        return ""
+    return (
+        f'<p style="margin:10px 0 8px 0;font-family:{_FONT};font-size:17px;line-height:1.55;color:{_INK};">'
+        f"{shown}</p>"
+    )
+
+
 def _context(story: Story) -> str:
     if not story.context:
         return ""
@@ -115,7 +127,6 @@ def _context(story: Story) -> str:
         '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">'
         "<tr><td class=\"tint\" style=\"padding:10px 12px;background:"
         f"{_WARM};font-family:{_FONT};font-size:14px;line-height:1.45;color:{_INK};\">"
-        f'<b class="label" style="font-weight:600;color:{_CLAY};">Context.</b> '
         f"{emphasize(story.context, email=True)}{link}"
         "</td></tr></table>"
     )
@@ -126,7 +137,6 @@ def _reactions(story: Story) -> str:
         return ""
     return (
         f'<p style="margin:8px 0 0 0;font-family:{_FONT};font-size:16px;line-height:1.5;color:{_INK};">'
-        f'<b class="label" style="font-weight:600;color:{_CLAY};">Reactions.</b> '
         f"{emphasize(story.reactions, email=True)}</p>"
     )
 
@@ -157,12 +167,8 @@ def _story(story: Story, *, rule: bool) -> str:
         f'<p style="margin:0 0 10px 0;font-family:{_FONT};font-size:17px;line-height:1.55;color:{_INK};">'
         f"{emphasize(story.summary, email=True)}</p>"
         f"{_context(story)}"
-        f'<p style="margin:10px 0 8px 0;font-family:{_FONT};font-size:17px;line-height:1.55;color:{_INK};">'
-        f'<b class="label" style="font-weight:600;color:{_CLAY};">Why it matters.</b> '
-        f"{emphasize(story.why_it_matters, email=True)}</p>"
-        f'<p style="margin:0 0 8px 0;font-family:{_FONT};font-size:17px;line-height:1.55;color:{_INK};">'
-        f'<b class="label" style="font-weight:600;color:{_CLAY};">Key fact.</b> '
-        f"{emphasize(story.key_fact, email=True)}</p>"
+        f"{_plain_line(story.why_it_matters, story.summary)}"
+        f"{_plain_line(story.key_fact, story.summary, story.why_it_matters)}"
         f"{_reactions(story)}{_source(story)}"
     )
 
@@ -273,7 +279,7 @@ def _models(releases: tuple[ModelRelease, ...]) -> str:
     background, foreground = MODELS_PILL
     return (
         f"{_gap(28)}"
-        f"{_heading('models', 'Model mania', background, foreground)}"
+        f"{_heading('models', 'Model Mania', background, foreground)}"
         '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">'
         f"{''.join(rows)}</table>"
         f'<p class="muted" style="margin:4px 0 0 0;font-family:{_FONT};font-size:14px;line-height:1.5;color:{_MUTED};">'
@@ -283,6 +289,38 @@ def _models(releases: tuple[ModelRelease, ...]) -> str:
         f'<a class="link" href="{escape(ARTIFICIAL_ANALYSIS_URL, quote=True)}" style="color:{_CLAY};text-decoration:underline;">Artificial Analysis</a>.'
         "</p>"
     )
+
+
+def _email_extras(brief: Brief) -> str:
+    """Pulse threads and Luma tickets. Macro calendar dates are not listed here."""
+
+    parts: list[str] = []
+    if brief.pulse:
+        rows = []
+        for item in brief.pulse:
+            rows.append(
+                f'<p style="margin:0 0 8px 0;font-family:{_FONT};font-size:16px;line-height:1.45;">'
+                f'<a class="link" href="{escape(item.url, quote=True)}" '
+                f'style="color:{_CLAY};text-decoration:underline;">{escape(item.title)}</a>'
+                f' · {escape(item.source)}</p>'
+            )
+        parts.append(
+            f"{_gap(28)}{_heading('pulse', 'HN & Reddit pulse', *pill_colors(0))}{''.join(rows)}"
+        )
+    if brief.luma_events:
+        rows = []
+        for event in brief.luma_events:
+            rows.append(
+                f'<p style="margin:0 0 8px 0;font-family:{_FONT};font-size:16px;line-height:1.45;color:{_INK};">'
+                f'<b style="font-weight:500;color:{_WINE};">{event.day} {escape(event.month)}</b> · '
+                f'<a class="link" href="{escape(event.url, quote=True)}" '
+                f'style="color:{_CLAY};text-decoration:underline;">{escape(event.title)}</a>'
+                f"<br>{escape(event.when)} · {escape(event.category)} · RSVP</p>"
+            )
+        parts.append(
+            f"{_gap(28)}{_heading('berlin', 'Luma · Berlin', *pill_colors(1))}{''.join(rows)}"
+        )
+    return "".join(parts)
 
 
 def render_email(brief: Brief) -> str:
@@ -301,7 +339,9 @@ def render_email(brief: Brief) -> str:
         for index, section in enumerate(brief.sections, start=1)
     ]
     block_count = len(brief.sections) + (1 if figures else 0) + (1 if brief.model_releases else 0)
-    if not demo:
+    if brief.pulse:
+        block_count += 1
+    if brief.luma_events:
         block_count += 1
     fact_word = "fact" if len(brief.top_lines) == 1 else "facts"
     section_word = "section" if block_count == 1 else "sections"
@@ -317,8 +357,10 @@ def render_email(brief: Brief) -> str:
         pills.append(_pill("Models", "models", MODELS_PILL[0], MODELS_PILL[1]))
     if figures:
         pills.append(_pill("Markets", "figures", MARKETS_PILL[0], MARKETS_PILL[1]))
-    if not demo:
-        pills.append(_pill("Events", "events", *pill_colors(len(brief.sections))))
+    if brief.pulse:
+        pills.append(_pill("Pulse", "pulse", *pill_colors(len(brief.sections))))
+    if brief.luma_events:
+        pills.append(_pill("Berlin", "berlin", *pill_colors(len(brief.sections) + 1)))
 
     fact_rows = []
     for index, line in enumerate(brief.top_lines, start=1):
@@ -343,30 +385,9 @@ def render_email(brief: Brief) -> str:
         why = (
             f"{_gap(8)}"
             f'<p style="margin:0;font-family:{_FONT};font-size:17px;line-height:1.55;color:{_INK};">'
-            f'<b class="label" style="font-weight:600;color:{_CLAY};">Why this matters.</b> '
             f"{emphasize(brief.why_this_matters, email=True)}</p>"
         )
-    events = ""
-    if not demo:
-        if brief.events:
-            blocks = []
-            for event in brief.events:
-                url = escape(event.source_url, quote=True)
-                blocks.append(
-                    f'<p style="margin:0 0 8px 0;font-family:{_FONT};font-size:17px;line-height:1.45;color:{_INK};">'
-                    f'<b style="font-weight:600;color:{_WINE};">{escape(event.title)}</b>'
-                    f' · {escape(event.when)}<br>{emphasize(event.detail, email=True)} '
-                    f'<a class="link" href="{url}" style="color:{_CLAY};text-decoration:underline;">'
-                    f"{escape(event.source_label)}</a></p>"
-                )
-            event_body = "".join(blocks)
-        else:
-            event_body = (
-                f'<p class="muted" style="margin:0;font-family:{_FONT};font-size:16px;color:{_MUTED};">'
-                "None in today’s newsletters.</p>"
-            )
-        background, foreground = pill_colors(len(brief.sections))
-        events = f"{_gap(28)}{_heading('events', 'Events', background, foreground)}{event_body}"
+    extras = _email_extras(brief) if not demo else ""
     preheader = escape(brief.top_lines[0]) if brief.top_lines else escape(brief.title)
     demo_line = ""
     if demo:
@@ -419,7 +440,7 @@ def render_email(brief: Brief) -> str:
         f"{''.join(sections)}\n"
         f"{_models(brief.model_releases)}\n"
         f"{_markets(figures, figure_note)}\n"
-        f"{events}\n"
+        f"{extras}\n"
         f"{_gap(28)}"
         f'<p class="wine" style="margin:0 0 8px 0;font-family:{_FONT};font-size:22px;line-height:1.2;'
         f"font-weight:400;letter-spacing:-0.045em;color:{_WINE};\">That’s it for today.</p>\n"

@@ -80,6 +80,7 @@ class CollectedMail:
     kept_messages: int
     skipped_senders: int
     trimmed: bool
+    luma_events: tuple[object, ...] = ()
 
 
 def imap_since(moment: datetime) -> str:
@@ -339,6 +340,16 @@ def message_when(message: Message, fallback: datetime | None = None) -> datetime
     return _as_utc(fallback)
 
 
+def message_identifier(message: Message) -> str:
+    """Normalize a Message-ID so the same letter matches on a later run."""
+
+    raw = message.get("Message-ID") or message.get("Message-Id") or ""
+    token = " ".join(str(raw).split()).strip("<>").strip()
+    if not token or len(token) > 200 or any(char.isspace() for char in token):
+        return ""
+    return token
+
+
 def items_from_message(
     raw: bytes,
     *,
@@ -358,6 +369,7 @@ def items_from_message(
     if not accept_all and not sender_allowed(address, allowlist):
         return None
     when = message_when(message, fallback_when)
+    message_id = message_identifier(message)
     display = parseaddr(message.get("From", ""))[0].strip() or address.split("@", 1)[-1]
     subject = " ".join((message.get("Subject") or "").split())[:180]
     plain, html = message_bodies(message)
@@ -376,6 +388,7 @@ def items_from_message(
                 section=section,
                 origin="mail",
                 published_at=when,
+                message_id=message_id,
             )
         )
         if index >= _MAX_CANDIDATES_PER_MESSAGE:
@@ -415,6 +428,7 @@ def _assign_ids(collected: list[tuple[datetime | None, tuple[NewsletterItem, ...
                     section=item.section,
                     origin=item.origin,
                     published_at=item.published_at,
+                    message_id=item.message_id,
                 )
             )
         if trimmed:
@@ -425,6 +439,18 @@ def _assign_ids(collected: list[tuple[datetime | None, tuple[NewsletterItem, ...
         skipped_senders=0,
         trimmed=trimmed,
     )
+
+
+def _dedupe_luma(events: list[object]) -> tuple[object, ...]:
+    seen: set[str] = set()
+    kept: list[object] = []
+    for event in events:
+        url = getattr(event, "url", "")
+        if not isinstance(url, str) or not url or url in seen:
+            continue
+        seen.add(url)
+        kept.append(event)
+    return tuple(kept)
 
 
 def read_eml_directory(
@@ -438,6 +464,7 @@ def read_eml_directory(
     head: HeadGetter | None = None,
     accept_all: bool = False,
     section: str = "",
+    luma_parser: Callable[[bytes], tuple[object, ...]] | None = None,
 ) -> CollectedMail:
     if not path.is_dir():
         raise InboxError(f"{path} is not a folder of .eml files")
@@ -446,9 +473,13 @@ def read_eml_directory(
         moment = moment.replace(tzinfo=timezone.utc)
     grouped: list[tuple[datetime | None, tuple[NewsletterItem, ...]]] = []
     skipped = 0
+    luma_events: list[object] = []
     for file in sorted(path.glob("*.eml")):
+        raw = file.read_bytes()
+        if luma_parser is not None:
+            luma_events.extend(luma_parser(raw))
         parsed = items_from_message(
-            file.read_bytes(),
+            raw,
             allowlist=allowlist,
             max_chars=max_chars,
             head=head,
@@ -468,6 +499,7 @@ def read_eml_directory(
         kept_messages=collected.kept_messages,
         skipped_senders=skipped,
         trimmed=collected.trimmed,
+        luma_events=_dedupe_luma(luma_events),
     )
 
 
@@ -653,6 +685,7 @@ def read_imap(
     unread_only: bool = True,
     section: str = "",
     folders: Sequence[FolderRead] | None = None,
+    luma_parser: Callable[[bytes], tuple[object, ...]] | None = None,
 ) -> CollectedMail:
     """Read recent mail. The folder is opened with EXAMINE and fetched with BODY.PEEK.
 
@@ -683,6 +716,7 @@ def read_imap(
             raise InboxError("mailbox login failed") from None
         grouped: list[tuple[datetime | None, tuple[NewsletterItem, ...]]] = []
         skipped = 0
+        luma_events: list[object] = []
         for spec in specs:
             if not section_active(spec.days, moment):
                 continue
@@ -702,6 +736,8 @@ def read_imap(
                 raw, internal = _parse_fetch(fetched)
                 if raw is None:
                     continue
+                if luma_parser is not None:
+                    luma_events.extend(luma_parser(raw))
                 parsed = items_from_message(
                     raw,
                     allowlist=allowlist,
@@ -724,6 +760,7 @@ def read_imap(
             kept_messages=collected.kept_messages,
             skipped_senders=skipped,
             trimmed=collected.trimmed,
+            luma_events=_dedupe_luma(luma_events),
         )
     finally:
         try:

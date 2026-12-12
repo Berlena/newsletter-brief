@@ -30,10 +30,14 @@ def send_brief(
     subject: str,
     html: str,
     client_factory: SmtpFactory | None = None,
+    bcc: tuple[str, ...] = (),
 ) -> None:
     message = EmailMessage()
     message["From"] = user
     message["To"] = recipient
+    if bcc:
+        # Bcc stays off the copies people see. The SMTP client uses it for the envelope.
+        message["Bcc"] = ", ".join(bcc)
     message["Subject"] = subject
     message.set_content("Your brief is in the HTML part of this message.")
     message.add_alternative(html, subtype="html")

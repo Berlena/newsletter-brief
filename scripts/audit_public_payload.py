@@ -44,6 +44,14 @@ ALLOWED_PUBLIC_HOSTS = {
     "lmarena.ai",
     "artificialanalysis.ai",
     "lenaschaefer.me",
+    "hn.algolia.com",
+    "news.ycombinator.com",
+    "www.reddit.com",
+    "reddit.com",
+    "lu.ma",
+    "www.lu.ma",
+    "luma.com",
+    "www.luma.com",
 }
 _EXAMPLE_EMAIL_DOMAINS = {"example", "example.com", "example.org", "example.net"}
 

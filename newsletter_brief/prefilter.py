@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from collections import defaultdict
 from collections.abc import Sequence
+from dataclasses import replace
 
 from newsletter_brief.models import NewsletterItem
 
@@ -83,17 +84,7 @@ def _clip(item: NewsletterItem, *, max_chars: int) -> NewsletterItem:
         excerpt = excerpt[:max_chars].rstrip()
     if excerpt == item.excerpt:
         return item
-    return NewsletterItem(
-        item_id=item.item_id,
-        publication=item.publication,
-        topic=item.topic,
-        title=item.title,
-        excerpt=excerpt,
-        source_url=item.source_url,
-        section=item.section,
-        origin=item.origin,
-        published_at=item.published_at,
-    )
+    return replace(item, excerpt=excerpt)
 
 
 def drop_near_duplicate_headlines(items: Sequence[NewsletterItem]) -> list[NewsletterItem]:

@@ -15,18 +15,38 @@ class StateError(RuntimeError):
     """Raised when the state file cannot be trusted. The run stops."""
 
 
+# Message-IDs outlive the headline window. Lena reads with unread_only off,
+# so the same letter stays in the mailbox for the whole lookback.
+_MESSAGE_ID_DAYS = 21
+
+
 @dataclass
 class Memory:
     seen: list[dict[str, str]]
     sent: list[str]
+    message_ids: list[dict[str, str]]
 
     def already_sent(self, day: date) -> bool:
         return day.isoformat() in self.sent
 
 
+def _message_entries(raw: object) -> list[dict[str, str]]:
+    if not isinstance(raw, list):
+        raise StateError("state file message_ids is not usable")
+    found: list[dict[str, str]] = []
+    for entry in raw:
+        if not isinstance(entry, dict):
+            continue
+        day = str(entry.get("day", ""))
+        message_id = str(entry.get("id", "")).strip().casefold()
+        if day and message_id:
+            found.append({"day": day, "id": message_id})
+    return found
+
+
 def load_memory(path: Path) -> Memory:
     if not path.exists():
-        return Memory(seen=[], sent=[])
+        return Memory(seen=[], sent=[], message_ids=[])
     try:
         raw = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
@@ -36,6 +56,8 @@ def load_memory(path: Path) -> Memory:
     seen_raw = raw.get("seen", [])
     sent_raw = raw.get("sent", [])
     if not isinstance(seen_raw, list) or not isinstance(sent_raw, list):
+        raise StateError(f"state file {path.name} is not usable")
+    if "message_ids" in raw and not isinstance(raw.get("message_ids"), list):
         raise StateError(f"state file {path.name} is not usable")
     seen: list[dict[str, str]] = []
     for entry in seen_raw:
@@ -47,7 +69,7 @@ def load_memory(path: Path) -> Memory:
         if day and (title or url):
             seen.append({"day": day, "title": title, "url": url})
     sent = [str(item) for item in sent_raw if isinstance(item, str)]
-    return Memory(seen=seen, sent=sent)
+    return Memory(seen=seen, sent=sent, message_ids=_message_entries(raw.get("message_ids", [])))
 
 
 def _fresh(entries: list[dict[str, str]], *, today: date, days: int) -> list[dict[str, str]]:
@@ -73,9 +95,17 @@ def drop_seen(
     recent = _fresh(memory.seen, today=today, days=days)
     urls = {entry["url"] for entry in recent if entry.get("url")}
     titles = {entry["title"] for entry in recent if entry.get("title")}
+    message_ids = {
+        entry["id"]
+        for entry in _fresh(memory.message_ids, today=today, days=max(days, _MESSAGE_ID_DAYS))
+        if entry.get("id")
+    }
     kept: list[NewsletterItem] = []
     for item in items:
         key = headline_key(item.title)
+        message_id = item.message_id.strip().casefold()
+        if message_id and message_id in message_ids:
+            continue
         if item.source_url in urls or (key and key in titles):
             continue
         kept.append(item)
@@ -104,7 +134,16 @@ def remember(
         key = headline_key(title)
         if key:
             memory.seen.append({"day": day, "title": key, "url": ""})
+    known_ids = {entry["id"] for entry in memory.message_ids}
+    for item in items:
+        message_id = item.message_id.strip().casefold()
+        if message_id and message_id not in known_ids:
+            memory.message_ids.append({"day": day, "id": message_id})
+            known_ids.add(message_id)
     memory.seen = _fresh(memory.seen, today=today, days=days)
+    memory.message_ids = _fresh(
+        memory.message_ids, today=today, days=max(days, _MESSAGE_ID_DAYS)
+    )
     if sent and day not in memory.sent:
         memory.sent.append(day)
     earliest = today - timedelta(days=max(days, 14))
@@ -127,6 +166,7 @@ def save_memory(path: Path, memory: Memory) -> None:
     payload = {
         "seen": memory.seen,
         "sent": memory.sent,
+        "message_ids": memory.message_ids,
     }
     path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
 
