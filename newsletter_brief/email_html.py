@@ -15,6 +15,7 @@ from newsletter_brief.model_mania import ARTIFICIAL_ANALYSIS_URL, LMARENA_URL
 from newsletter_brief.models import Brief, Figure, ModelRelease, Story
 from newsletter_brief.presentation import (
     DARK,
+    DEFAULT_SUBTITLE,
     FACTS_PILL,
     HEADER_BAR,
     LIGHT,
@@ -23,6 +24,8 @@ from newsletter_brief.presentation import (
     NUMBER_BG,
     NUMBER_FG,
     STORY_PILL,
+    card_copy,
+    dedupe_sentences,
     emphasize,
     figures_line,
     pill_colors,
@@ -113,13 +116,13 @@ def _plain_line(text: str, *duplicates: str) -> str:
     )
 
 
-def _context(story: Story) -> str:
-    if not story.context:
+def _context(text: str, source: str) -> str:
+    if not text:
         return ""
     link = ""
-    if story.context_source:
-        url = escape(story.context_source, quote=True)
-        host = escape(urlsplit(story.context_source).hostname or "source")
+    if source:
+        url = escape(source, quote=True)
+        host = escape(urlsplit(source).hostname or "source")
         link = (
             f' <a class="link" href="{url}" style="color:{_CLAY};text-decoration:underline;">{host}</a>'
         )
@@ -127,17 +130,17 @@ def _context(story: Story) -> str:
         '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">'
         "<tr><td class=\"tint\" style=\"padding:10px 12px;background:"
         f"{_WARM};font-family:{_FONT};font-size:14px;line-height:1.45;color:{_INK};\">"
-        f"{emphasize(story.context, email=True)}{link}"
+        f"{emphasize(text, email=True)}{link}"
         "</td></tr></table>"
     )
 
 
-def _reactions(story: Story) -> str:
-    if not story.reactions:
+def _reactions(text: str) -> str:
+    if not text:
         return ""
     return (
         f'<p style="margin:8px 0 0 0;font-family:{_FONT};font-size:16px;line-height:1.5;color:{_INK};">'
-        f"{emphasize(story.reactions, email=True)}</p>"
+        f"{emphasize(text, email=True)}</p>"
     )
 
 
@@ -152,7 +155,17 @@ def _source(story: Story) -> str:
     )
 
 
+def _summary_line(text: str) -> str:
+    if not text:
+        return ""
+    return (
+        f'<p style="margin:0 0 10px 0;font-family:{_FONT};font-size:17px;line-height:1.55;color:{_INK};">'
+        f"{emphasize(text, email=True)}</p>"
+    )
+
+
 def _story(story: Story, *, rule: bool) -> str:
+    copy = card_copy(story)
     border = (
         f'<div style="height:8px;line-height:8px;font-size:1px;border-bottom:1px solid {_LINE};">&nbsp;</div>'
         f"{_gap(18)}"
@@ -164,12 +177,11 @@ def _story(story: Story, *, rule: bool) -> str:
         f'<h3 class="wine" style="margin:0 0 10px 0;font-family:{_FONT};font-size:20px;'
         f"line-height:1.35;font-weight:400;letter-spacing:-0.045em;color:{_WINE};\">"
         f"{emphasize(story.title, email=True)}</h3>"
-        f'<p style="margin:0 0 10px 0;font-family:{_FONT};font-size:17px;line-height:1.55;color:{_INK};">'
-        f"{emphasize(story.summary, email=True)}</p>"
-        f"{_context(story)}"
-        f"{_plain_line(story.why_it_matters, story.summary)}"
-        f"{_plain_line(story.key_fact, story.summary, story.why_it_matters)}"
-        f"{_reactions(story)}{_source(story)}"
+        f"{_summary_line(copy.summary)}"
+        f"{_context(copy.context, story.context_source)}"
+        f"{_plain_line(copy.why_it_matters, copy.summary)}"
+        f"{_plain_line(copy.key_fact, copy.summary, copy.why_it_matters)}"
+        f"{_reactions(copy.reactions)}{_source(story)}"
     )
 
 
@@ -210,9 +222,14 @@ def _markets(figures: tuple[Figure, ...], note: str) -> str:
         pair = "".join(cells[index : index + 2])
         rows.append(f"<tr>{pair}</tr>")
     background, foreground = MARKETS_PILL
+    note_html = ""
+    if note.strip():
+        note_html = (
+            f'<p class="muted" style="margin:0 0 10px 0;font-family:{_FONT};font-size:14px;'
+            f'line-height:1.45;color:{_MUTED};">{escape(note.strip())}</p>'
+        )
     grid = (
-        f'<p class="muted" style="margin:0 0 10px 0;font-family:{_FONT};font-size:14px;'
-        f'line-height:1.45;color:{_MUTED};">{escape(note)}</p>'
+        f"{note_html}"
         '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">'
         f"{''.join(rows)}</table>"
     )
@@ -250,13 +267,14 @@ def _models(releases: tuple[ModelRelease, ...]) -> str:
     rows = []
     for index, release in enumerate(releases, start=1):
         note = ""
-        if release.note and release.note_source:
+        note_text = dedupe_sentences(release.note)
+        if note_text and release.note_source:
             url = escape(release.note_source, quote=True)
             host = escape(urlsplit(release.note_source).hostname or "source")
             note = (
                 '<tr><td class="tint" style="padding:8px 10px;background:'
                 f"{_WARM};font-family:{_FONT};font-size:14px;line-height:1.45;color:{_INK};\">"
-                f"{emphasize(release.note, email=True)} "
+                f"{emphasize(note_text, email=True)} "
                 f'<a class="link" href="{url}" style="color:{_CLAY};text-decoration:underline;">{host}</a>'
                 "</td></tr>"
             )
@@ -323,16 +341,22 @@ def _email_extras(brief: Brief) -> str:
     return "".join(parts)
 
 
-def render_email(brief: Brief) -> str:
+def _subtitle(subtitle: str) -> str:
+    text = " ".join(subtitle.split())
+    if not text:
+        return ""
+    return (
+        f'<p class="tagline muted" style="margin:0 0 18px 0;font-family:{_FONT};font-size:16px;'
+        f'line-height:1.4;color:{_MUTED};">{escape(text)}</p>\n'
+    )
+
+
+def render_email(brief: Brief, *, subtitle: str = DEFAULT_SUBTITLE) -> str:
     """Table layout of the same brief. Inline styles carry the design."""
 
     demo = brief.public_demo
     figures = _EXAMPLE_FIGURES if demo else brief.figures
-    figure_note = (
-        "Example figures, not a live price."
-        if demo
-        else "Fetched on their own. Not written by the summary."
-    )
+    figure_note = "Example figures, not a live price." if demo else ""
     used = {"facts", "story", "models", "figures", "events"}
     anchors = [
         section_anchor(section.name, index, used)
@@ -420,8 +444,10 @@ def render_email(brief: Brief) -> str:
         f"{demo_line}"
         f'<p class="muted" style="margin:0 0 6px 0;font-family:{_FONT};font-size:15px;line-height:1.5;color:{_MUTED};">'
         f"{escape(_date_label(brief))}</p>\n"
-        f'<h1 class="wine" style="margin:0 0 18px 0;font-family:{_FONT};font-size:32px;line-height:1.12;'
-        f"font-weight:400;letter-spacing:-0.045em;color:{_WINE};\">{escape(brief.title)}</h1>\n"
+        f'<h1 class="wine" style="margin:0 0 {8 if subtitle.strip() else 18}px 0;font-family:{_FONT};'
+        f"font-size:32px;line-height:1.12;font-weight:400;letter-spacing:-0.045em;color:{_WINE};\">"
+        f"{escape(brief.title)}</h1>\n"
+        f"{_subtitle(subtitle)}"
         f'<p style="margin:0 0 12px 0;font-family:{_FONT};font-size:17px;line-height:1.5;color:{_INK};">'
         f'<b style="font-weight:600;">{brief.read_time_minutes} min</b> · '
         f"{len(brief.top_lines)} {fact_word} · 1 big story · {block_count} {section_word}</p>\n"

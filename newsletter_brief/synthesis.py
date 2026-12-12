@@ -63,19 +63,27 @@ each card title, and each fact must be a plain, complete statement, not a newsle
 Each headline says who did what, and includes the key number if the item has one.
 About 15 words. Everyday words. No jargon, puns, clickbait, or vague three-word phrases.
 Each card's why_it_matters is one line in plain words saying why it matters.
+It must add something the headline and the summary do not already say.
+Do not pad it with a textbook definition.
 Bad headlines: "Stablecoin wars heat up". "Markets wobble". "The big AI race".
 Good headlines: "Stripe now lets businesses hold USDC balances, so stablecoin payouts get cheaper".
 "The city council votes Thursday on a 2 million library budget".
 "The river gauge crossed its winter line after 40 mm of rain".
+The summary is one tight factual passage. Do not restate the headline, and do not repeat a sentence inside it.
 Each card may include context: one extra plain line, about 25 words, that gives a fuller picture.
 It is either who a lesser-known company or person is and why they matter, or one useful perspective
 fact that is not already in that card's newsletter text, such as a comparison with last quarter,
 a market share, or a short history. It must be useful. Do not add trivia.
+Do not pad a card with a textbook definition, and do not repeat a fact already stated in that card.
 Leave context and context_source empty unless the line is taken from a provided source:
 the excerpt of a fetched article (use that item's source_url), another item in this edition
 (use that item's source_url), or an entry in context_sources (use that entry's url).
-If none of those sources supports the line, leave both fields empty. Do not use outside knowledge.
+If none of those sources supports a new fact, leave both fields empty. Do not use outside knowledge.
+If the only line you could write would define a common term, or repeat the headline, the summary,
+why_it_matters, or key_fact, leave context and context_source empty.
 Bad context: "Interesting company." "Fun fact: the logo is blue." "Stripe was founded by two brothers."
+"Interest rate changes by the Fed affect loans, mortgages, and savings."
+"GDP figures signal the health of the economy."
 Good context: "Stripe processes card payments for online businesses, which is why a USDC balance can lower their payout costs."
 "USDC was about 30 percent of stablecoin transfer volume last quarter, up from 22 percent the quarter before."
 "The library budget was 1.8 million last year, so 2 million is a small increase."

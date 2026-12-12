@@ -446,10 +446,22 @@ _HEADLINE_RULE = (
     "A plain, complete statement of who did what, with the key number if there is one. "
     "About 15 words. Everyday words. No teasers, jargon, puns, clickbait, or vague three-word phrases."
 )
-_WHY_LINE_RULE = "One line, in plain words, saying why it matters."
+_WHY_LINE_RULE = (
+    "One line, in plain words, saying why it matters, and not a fact already stated "
+    "or a textbook definition."
+)
+_SUMMARY_RULE = (
+    "One tight factual summary in plain complete sentences. "
+    "No textbook definition. Do not repeat the headline."
+)
+_FACT_RULE = (
+    "One short fact from the item that is not already in the headline or the summary. "
+    "Not a textbook definition."
+)
 _CONTEXT_RULE = (
     "Optional. One plain line, about 25 words: who a lesser-known company or person is and why they matter, "
-    "or one useful perspective fact that is not in the newsletter text. "
+    "or one useful perspective fact that is not already in the headline, summary, or other card text. "
+    "Empty when the line would be a textbook definition, trivia, or a fact already stated in the card. "
     "Empty unless a provided source supports it. Not trivia."
 )
 _CONTEXT_SOURCE_RULE = (
@@ -461,7 +473,9 @@ _CONTEXT_SOURCE_RULE = (
 def _edition_story_schema() -> dict[str, Any]:
     properties = {key: dict(value) for key, value in _STORY_SCHEMA["properties"].items()}
     properties["title"]["description"] = _HEADLINE_RULE
+    properties["summary"]["description"] = _SUMMARY_RULE
     properties["why_it_matters"]["description"] = _WHY_LINE_RULE
+    properties["key_fact"]["description"] = _FACT_RULE
     properties["reactions"] = {"type": "string", "maxLength": 300}
     properties["context"] = {"type": "string", "maxLength": 220, "description": _CONTEXT_RULE}
     properties["context_source"] = {

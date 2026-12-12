@@ -318,6 +318,81 @@ class CatalogFilterTests(unittest.TestCase):
             self.assertNotIn("openrouter", rendered.casefold())
             self.assertNotIn("Listed on", rendered)
 
+    def test_a_repeated_leading_sentence_is_shown_once(self) -> None:
+        duplicated = (
+            "Astra answers in one pass. Astra answers in one pass. "
+            "It keeps a second fact. It keeps a second fact."
+        )
+        payload = json.dumps(
+            {
+                "data": [
+                    {
+                        "id": "example-lab/astra",
+                        "name": "GPT-6.3 Astra",
+                        "created": 1794999600,
+                        "context_length": 128000,
+                        "description": duplicated,
+                        "architecture": {
+                            "modality": "text->text",
+                            "output_modalities": ["text"],
+                        },
+                        "pricing": {"prompt": "0.000002", "completion": "0.000008"},
+                    }
+                ]
+            }
+        ).encode()
+        parsed = releases_from_openrouter(payload, now=NOW, window_hours=60, limit=6)
+        self.assertEqual(
+            ["GPT-6.3 Astra"],
+            [item.name for item in parsed],
+        )
+        self.assertEqual(
+            "Astra answers in one pass. It keeps a second fact.",
+            parsed[0].blurb,
+        )
+        release = ModelRelease(
+            model_id="example-lab/astra",
+            name="GPT-6.3 Astra",
+            maker="Example Lab",
+            context_length=128000,
+            input_per_million="$2.00",
+            output_per_million="$8.00",
+            source_urls=("https://huggingface.co/example-lab/astra",),
+            blurb=duplicated,
+            note="Astra answers in one pass. Astra answers in one pass.",
+            note_source="https://huggingface.co/example-lab/astra",
+        )
+        story = Story(
+            title="A placeholder headline for the fixture",
+            summary="Nothing here is a live price.",
+            why_it_matters="The block is the thing under test.",
+            key_fact="One fixture model",
+            source_label="Example Notes",
+            source_url="https://example-notes.example/story",
+        )
+        brief = Brief(
+            synthetic=False,
+            title="Your Morning Brief",
+            edition="Wednesday",
+            edition_date=date(2026, 11, 18),
+            read_time_minutes=2,
+            opening_note="One line.",
+            top_lines=("One fixture model", "A second line", "A third line"),
+            lead_story=story,
+            sections=(Section(name="AI", stories=(story,)),),
+            public_demo=False,
+            model_releases=(release,),
+        )
+        html = render_html(brief)
+        email = render_email(brief)
+        start = html.index('id="models"')
+        block = html[start : html.index("</section>", start)]
+        self.assertEqual(1, block.count("Astra answers in one pass"))
+        self.assertEqual(1, block.count("It keeps a second fact"))
+        self.assertNotIn("Astra answers in one pass. Astra answers in one pass", block)
+        self.assertEqual(1, email.count("Astra answers in one pass"))
+        self.assertNotIn("Astra answers in one pass. Astra answers in one pass", email)
+
 
 class NoteSchemaTests(unittest.TestCase):
     def test_many_sections_parse_and_a_bad_note_url_does_not_fail_the_brief(self) -> None:

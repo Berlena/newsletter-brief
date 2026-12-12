@@ -11,6 +11,7 @@ from urllib.parse import urlsplit
 
 from newsletter_brief.figures import SUPPORTED_FIGURE_RE
 from newsletter_brief.inbox import _blocked_host
+from newsletter_brief.presentation import DEFAULT_SUBTITLE
 
 _FORBIDDEN_KEYS = {
     "password",
@@ -165,8 +166,24 @@ class AppConfig:
     relevance_min: int = 40
     model_mania: ModelManiaConfig = ModelManiaConfig()
     audience: str = "curated for Lena & friends"
+    subtitle: str = DEFAULT_SUBTITLE
     luma: LumaConfig = LumaConfig()
     pulse: PulseConfig = PulseConfig()
+
+
+def _subtitle(value: Any) -> str:
+    """Hero line under the wordmark. An empty string means omit the element."""
+
+    if not isinstance(value, str):
+        raise ConfigError("subtitle must be text")
+    cleaned = " ".join(value.split())
+    if len(cleaned) > 120:
+        raise ConfigError("subtitle must be at most 120 characters")
+    if _SECRET_VALUE.search(cleaned):
+        raise ConfigError(
+            "subtitle looks like a secret. Put secrets in the environment or the keychain."
+        )
+    return cleaned
 
 
 def _text(value: Any, path: str, *, maximum: int) -> str:
@@ -238,7 +255,7 @@ def load_config(path: Path) -> AppConfig:
         raise ConfigError("config must be a table")
     _reject_forbidden(raw, "config")
 
-    unknown = sorted(set(raw) - _KNOWN_SECTIONS - {"title", "audience"})
+    unknown = sorted(set(raw) - _KNOWN_SECTIONS - {"title", "audience", "subtitle"})
     if unknown:
         raise ConfigError("unknown config fields: " + ", ".join(unknown))
 
@@ -248,6 +265,7 @@ def load_config(path: Path) -> AppConfig:
         "audience",
         maximum=80,
     )
+    subtitle = _subtitle(raw.get("subtitle", DEFAULT_SUBTITLE))
     mailbox_raw = raw.get("mailbox")
     if not isinstance(mailbox_raw, dict):
         raise ConfigError("mailbox must be a table")
@@ -379,6 +397,7 @@ def load_config(path: Path) -> AppConfig:
         relevance_min=relevance_min,
         model_mania=model_mania,
         audience=audience,
+        subtitle=subtitle,
         luma=_luma(raw.get("luma")),
         pulse=_pulse(raw.get("pulse")),
     )

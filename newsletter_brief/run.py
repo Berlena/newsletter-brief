@@ -403,7 +403,7 @@ def _run(
             model_releases=releases,
         )
     brief = replace(brief, luma_events=luma_events, pulse=pulse)
-    html = render_html(brief, audience=config.audience)
+    html = render_html(brief, audience=config.audience, subtitle=config.subtitle)
     config.output_path.parent.mkdir(parents=True, exist_ok=True)
     # Write only after the link check has passed. A failed check raises above.
     config.output_path.write_text(html, encoding="utf-8")
@@ -428,7 +428,7 @@ def _run(
             password=password,
             recipient=config.delivery.to,
             subject=config.title,
-            html=render_email(brief),
+            html=render_email(brief, subtitle=config.subtitle),
             client_factory=smtp_factory,
             bcc=config.delivery.bcc,
         )

@@ -8,9 +8,13 @@ in both color schemes.
 from __future__ import annotations
 
 import re
+from dataclasses import dataclass
 from html import escape
 
-from newsletter_brief.models import Figure
+from newsletter_brief.models import Figure, Story
+
+# Under the wordmark. An empty config value leaves the element out.
+DEFAULT_SUBTITLE = "the newsletter of the too many newsletters"
 
 # Light palette. Headings use the same navy as body text. Slate is for links
 # and the short labels. Sage is the number chip. Pills use the header blue.
@@ -91,6 +95,160 @@ def strip_labels(text: str) -> str:
         if stripped == cleaned:
             return cleaned
         cleaned = stripped
+
+
+_STOPWORDS = frozenset(
+    """
+    a an the of to and or in on for by with is are was were be been being
+    it this that its from as at into than then so if not no but about
+    over after before their his her they them you your we our
+    """.split()
+)
+_SENTENCE_BREAK = re.compile(r"(?<=[.!?])\s+")
+_WORD = re.compile(r"[a-z0-9]+(?:\.[0-9]+)?", re.IGNORECASE)
+# Definitional filler. A sourced line that only explains a common term is not context.
+_TEXTBOOK = re.compile(
+    r"(?:"
+    r"\binterest rates?\b.{0,60}\baffect(?:s|ing)?\b.{0,40}\b(?:loans?|mortgages?|borrowing|savings)\b"
+    r"|"
+    r"\baffect(?:s|ing)?\b.{0,40}\b(?:loans?|mortgages?|borrowing)\b"
+    r"|"
+    r"\bgdp(?:\s+figures?)?\b.{0,80}\b(?:signal(?:s|ing)?|health of the economy|measure)\b"
+    r"|"
+    r"\bhealth of the economy\b.{0,40}\bgdp\b"
+    r"|"
+    r"\bsignal(?:s|ing)? the health of the economy\b"
+    r"|"
+    r"\bgross domestic product\b"
+    r"|"
+    r"\bis (?:a|the) measure of\b"
+    r"|"
+    r"\brefers to\b"
+    r"|"
+    r"\bis defined as\b"
+    r")",
+    re.IGNORECASE,
+)
+
+
+def _sentence_key(text: str) -> str:
+    return " ".join(match.group(0).casefold() for match in _WORD.finditer(text))
+
+
+def _content_tokens(text: str) -> set[str]:
+    tokens: set[str] = set()
+    for match in _WORD.finditer(text):
+        word = match.group(0).casefold()
+        if word in _STOPWORDS:
+            continue
+        if len(word) > 4 and word.endswith("s") and not word.endswith("ss"):
+            stem = word[:-1]
+            if len(stem) >= 4:
+                word = stem
+        tokens.add(word)
+    return tokens
+
+
+def dedupe_sentences(text: str) -> str:
+    """Keep the first copy of a sentence and drop later repeats."""
+
+    cleaned = " ".join(text.split())
+    if not cleaned:
+        return ""
+    parts = [part.strip() for part in _SENTENCE_BREAK.split(cleaned) if part.strip()]
+    kept: list[str] = []
+    seen: set[str] = set()
+    for part in parts:
+        key = _sentence_key(part)
+        if not key or key in seen:
+            continue
+        seen.add(key)
+        kept.append(part)
+    return " ".join(kept)
+
+
+def is_textbook_filler(text: str) -> bool:
+    """True for a definition that explains a term instead of adding a fact."""
+
+    return _TEXTBOOK.search(text) is not None
+
+
+def repeats_stated_fact(text: str, *earlier: str) -> bool:
+    """True when this line restates a sentence or fact already on the card."""
+
+    key = _sentence_key(text)
+    if not key:
+        return False
+    tokens = _content_tokens(text)
+    for raw in earlier:
+        if not raw or not raw.strip():
+            continue
+        if _sentence_key(raw) == key:
+            return True
+        for sentence in _SENTENCE_BREAK.split(raw.strip()):
+            if _sentence_key(sentence) == key:
+                return True
+        if len(tokens) >= 2 and tokens <= _content_tokens(raw):
+            return True
+    return False
+
+
+def tighten_line(text: str, *earlier: str, drop_textbook: bool = True) -> str:
+    """Drop textbook padding and any sentence already stated above it."""
+
+    cleaned = strip_labels(text)
+    if not cleaned:
+        return ""
+    kept: list[str] = []
+    for sentence in _SENTENCE_BREAK.split(cleaned):
+        sentence = sentence.strip()
+        if not sentence:
+            continue
+        if drop_textbook and is_textbook_filler(sentence):
+            continue
+        if repeats_stated_fact(sentence, *earlier, *kept):
+            continue
+        kept.append(sentence)
+    return " ".join(kept)
+
+
+@dataclass(frozen=True, slots=True)
+class CardCopy:
+    """The lines a card should show: headline stays on the story itself."""
+
+    summary: str
+    why_it_matters: str
+    key_fact: str
+    reactions: str
+    context: str
+
+
+def card_copy(story: Story) -> CardCopy:
+    """Headline plus a tight summary, then only lines that add a new fact.
+
+    Context is omitted when it is a textbook definition or a fact the card
+    already states. An empty context renders as no context line.
+    """
+
+    summary = tighten_line(story.summary, story.title)
+    why = tighten_line(story.why_it_matters, story.title, summary)
+    fact = tighten_line(story.key_fact, story.title, summary, why)
+    reactions = tighten_line(
+        story.reactions,
+        story.title,
+        summary,
+        why,
+        fact,
+        drop_textbook=False,
+    )
+    context = tighten_line(story.context, story.title, summary, why, fact, reactions)
+    return CardCopy(
+        summary=summary,
+        why_it_matters=why,
+        key_fact=fact,
+        reactions=reactions,
+        context=context,
+    )
 
 
 def emphasize(text: str, *, email: bool = False) -> str:

@@ -30,6 +30,7 @@ class ConfigTests(unittest.TestCase):
         self.assertFalse(config.model_mania.enabled)
         self.assertEqual(60, config.model_mania.window_hours)
         self.assertEqual("curated for Lena & friends", config.audience)
+        self.assertEqual("the newsletter of the too many newsletters", config.subtitle)
         self.assertEqual((), config.delivery.bcc)
         self.assertTrue(config.luma.enabled)
         self.assertTrue(config.luma.berlin_only)
@@ -38,6 +39,29 @@ class ConfigTests(unittest.TestCase):
             ("berlin", "startups", "technology", "programming"),
             config.pulse.subreddits,
         )
+
+    def test_subtitle_defaults_and_an_empty_string_is_kept(self) -> None:
+        base = """
+[mailbox]
+host = "imap.example"
+user = "you@example.com"
+[senders]
+allow = ["news.example"]
+[output]
+path = "brief.html"
+[figures]
+show = []
+"""
+        self.assertEqual(
+            "the newsletter of the too many newsletters",
+            load_config(self._write(base)).subtitle,
+        )
+        cleared = load_config(self._write('subtitle = ""\n' + base))
+        self.assertEqual("", cleared.subtitle)
+        custom = load_config(self._write('subtitle = "desk copy"\n' + base))
+        self.assertEqual("desk copy", custom.subtitle)
+        padded = load_config(self._write('subtitle = "   "\n' + base))
+        self.assertEqual("", padded.subtitle)
 
     def test_hours_default_when_omitted(self) -> None:
         text = """

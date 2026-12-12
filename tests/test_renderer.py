@@ -72,8 +72,15 @@ class RendererTests(unittest.TestCase):
         rendered = render_html(self.brief)
         self.assertIn("@media (max-width: 560px)", rendered)
         self.assertIn('class="skip-link"', rendered)
-        self.assertIn('aria-label="Demo architecture"', rendered)
+        self.assertIn("<nav", rendered)
+        self.assertIn("<footer>", rendered)
         self.assertIn("Synthetic demo", rendered)
+        self.assertIn("the newsletter of the too many newsletters", rendered)
+        self.assertIn('class="tagline"', rendered)
+        self.assertNotIn("Only what matters", rendered)
+        self.assertNotIn("Nothing you have to skim past", rendered)
+        self.assertNotIn("Source check", rendered)
+        self.assertNotIn('aria-label="Demo architecture"', rendered)
 
     def test_editorial_palette_meets_wcag_aa(self) -> None:
         paper = css_color("bg")
@@ -131,18 +138,31 @@ class RendererTests(unittest.TestCase):
         self.assertNotIn("Why it matters.", page)
         self.assertNotIn("Key fact.", page)
 
-    def test_footer_states_the_source_check(self) -> None:
+    def test_footer_omits_the_source_check(self) -> None:
         rendered = render_html(self.brief)
-        urls = {self.brief.lead_story.source_url} | {
-            story.source_url
-            for section in self.brief.sections
-            for story in section.stories
-        }
-        self.assertIn(
-            f"{len(urls)} links in this edition, each one matched to an item in the inputs",
-            rendered,
-        )
-        self.assertIn("A link that isn’t in the inputs stops the build.", rendered)
+        self.assertNotIn("Source check", rendered)
+        self.assertNotIn("each one matched to an item in the inputs", rendered)
+        self.assertNotIn("stops the build", rendered)
+        self.assertNotIn("class=\"source-check\"", rendered)
+
+    def test_subtitle_is_configurable_and_an_empty_one_is_omitted(self) -> None:
+        from newsletter_brief.email_html import render_email
+
+        custom = "a line for the fixture"
+        page = render_html(self.brief, subtitle=custom)
+        email = render_email(self.brief, subtitle=custom)
+        self.assertIn(f'class="tagline">{custom}</p>', page)
+        self.assertIn('class="tagline muted"', email)
+        self.assertIn(custom, email)
+        self.assertNotIn("the newsletter of the too many newsletters", page)
+        self.assertNotIn("Only what matters", page)
+        self.assertNotIn("Only what matters", email)
+        blank_page = render_html(self.brief, subtitle="")
+        blank_email = render_email(self.brief, subtitle="   ")
+        self.assertNotIn('class="tagline"', blank_page)
+        self.assertNotIn("class=\"tagline", blank_email)
+        self.assertNotIn(custom, blank_page)
+        self.assertNotIn("the newsletter of the too many newsletters", blank_email)
 
 
 if __name__ == "__main__":
