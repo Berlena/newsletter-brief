@@ -133,7 +133,6 @@ class Brief:
     events: tuple[Event, ...] = ()
     figures: tuple[Figure, ...] = ()
     public_demo: bool = True
-    input_note: str = ""
     model_releases: tuple[ModelRelease, ...] = ()
     model_notes: tuple[ModelNote, ...] = ()
     pulse: tuple[PulseItem, ...] = ()

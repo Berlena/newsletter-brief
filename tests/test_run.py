@@ -15,10 +15,11 @@ from unittest.mock import patch
 
 from newsletter_brief.cli import main
 from newsletter_brief.config import load_config
-from newsletter_brief.run import run_brief
+from newsletter_brief.run import TEXT_CAP_NOTICE, run_brief
 from own_inbox_samples import (
     MODEL_NUMBER,
     SAMPLE_CONFIG,
+    eml_bytes,
     figure_bytes,
     sample_edition,
     write_sample_mail,
@@ -476,6 +477,114 @@ class RunTests(unittest.TestCase):
             logger.removeHandler(handler)
         self.assertTrue(any("left the existing brief" in line for line in records))
         self.assertTrue(any("including items already seen" in line for line in records))
+
+    def test_text_cap_notice_is_logged_and_left_off_the_page_and_email(self) -> None:
+        story = {
+            "title": "The library budget vote is on Thursday",
+            "summary": "Harbor Daily says the council votes on the library budget on Thursday.",
+            "why_it_matters": "A library budget decides what stays open.",
+            "key_fact": "The vote is Thursday",
+            "source_label": "Harbor Daily",
+            "source_url": "https://harbor-daily.example/library-vote",
+            "reactions": "",
+            "context": "",
+            "context_source": "",
+        }
+        edition = {
+            "title": "A title the code will replace",
+            "edition": "Wednesday brief",
+            "date": "2026-11-18",
+            "read_time_minutes": 2,
+            "opening_note": "One letter stayed inside the text cap.",
+            "why_this_matters": "The library vote is the item that fit.",
+            "facts": ["The library budget vote is on Thursday"],
+            "lead_story": story,
+            "sections": [{"name": "City", "stories": [story]}],
+            "events": [],
+        }
+        responses = FakeResponses(json.dumps(edition))
+        sent: list[str] = []
+
+        class FakeSMTP:
+            def __enter__(self) -> "FakeSMTP":
+                return self
+
+            def __exit__(self, *args: object) -> bool:
+                return False
+
+            debuglevel = 0
+
+            def ehlo(self) -> None:
+                return None
+
+            def starttls(self) -> None:
+                return None
+
+            def login(self, user: str, password: str) -> None:
+                return None
+
+            def send_message(self, message: object) -> None:
+                part = message.get_body(preferencelist=("html",))  # type: ignore[attr-defined]
+                sent.append(part.get_content())
+
+        stderr = io.StringIO()
+        stdout = io.StringIO()
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            mail = root / "mail"
+            write_sample_mail(mail)
+            long_letter = {
+                "name": "Canopy Notes",
+                "address": "ed@canopy-notes.example",
+                "subject": "A long note that should be left out",
+                "href": "https://canopy-notes.example/long-note",
+                "link": "Long note",
+                "paragraph": "Placeholder sentence about a story past the cap. " * 80,
+            }
+            (mail / "99-long.eml").write_bytes(eml_bytes(long_letter))
+            config_path = root / "config.toml"
+            text = SAMPLE_CONFIG.replace(
+                "[delivery]\nenabled = false\n",
+                "[delivery]\nenabled = true\n"
+                'smtp_host = "smtp.example"\n'
+                "smtp_port = 587\n"
+                'to = "you@example.com"\n',
+            )
+            text += "\n[limits]\nmax_total_chars = 1000\n"
+            config_path.write_text(text, encoding="utf-8")
+            config = load_config(config_path)
+            env = {
+                "LLM_API_KEY": API_KEY,
+                "LLM_MODEL": "mock-model",
+                "NEWSLETTER_BRIEF_MAILBOX_PASSWORD": MAILBOX_SECRET,
+            }
+            with (
+                patch.dict(os.environ, env, clear=False),
+                patch("newsletter_brief.figures._http_get", side_effect=figure_bytes),
+                patch("newsletter_brief.run.datetime", FrozenDateTime),
+                redirect_stderr(stderr),
+                redirect_stdout(stdout),
+            ):
+                run_brief(
+                    config,
+                    eml_dir=mail,
+                    send=True,
+                    now=FROZEN,
+                    smtp_factory=lambda host, port: FakeSMTP(),
+                    client=SimpleNamespace(chat=SimpleNamespace(completions=responses)),
+                )
+            html = (root / "brief.html").read_text(encoding="utf-8")
+        self.assertEqual(stderr.getvalue().count(TEXT_CAP_NOTICE), 1)
+        self.assertNotIn(TEXT_CAP_NOTICE, stdout.getvalue())
+        self.assertNotIn(TEXT_CAP_NOTICE, html)
+        self.assertNotIn("foot-note", html)
+        self.assertIn("library budget", html.casefold())
+        self.assertEqual(1, len(sent))
+        self.assertNotIn(TEXT_CAP_NOTICE, sent[0])
+        self.assertNotIn("foot-note", sent[0])
+        self.assertIn("library budget", sent[0].casefold())
+        self.assertNotIn("long-note", html)
+        self.assertNotIn("long-note", sent[0])
 
 
 if __name__ == "__main__":

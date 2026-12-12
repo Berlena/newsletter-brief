@@ -496,7 +496,7 @@ mail, does not call the provider.
   app passwords cannot be used here.
 - Text sent to the model is capped (30 messages, 20,000 characters each,
   60,000 characters in total, unless you change `limits` in the config).
-  Extra stories are left out, and the page says so.
+  Extra stories are left out. The run logs that the text cap was reached.
 - Links have to be https. Tracking parameters are removed. A known redirect
   is followed only with one short request, and only when that is cheap.
   If it is not, the original link is kept.
