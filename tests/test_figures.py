@@ -124,7 +124,10 @@ class FigureBoxTests(unittest.TestCase):
         self.assertIn("2026-11-17", box)
         self.assertIn("CoinGecko", box)
         self.assertNotIn(MODEL_NUMBER, box)
-        self.assertIn("Not written by the summary.", box)
+        self.assertNotIn("Not written by the summary.", box)
+        self.assertNotIn("Fetched on their own.", box)
+        self.assertIn("ECB reference rate · 2026-11-17", box)
+        self.assertIn("CoinGecko", box)
 
     def test_failed_box_says_unavailable_and_has_no_digits(self) -> None:
         figures = (

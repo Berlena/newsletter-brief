@@ -17,6 +17,7 @@ from urllib.parse import urlsplit
 
 from newsletter_brief.http_get import HttpError, read_https
 from newsletter_brief.models import ModelNote, ModelRelease
+from newsletter_brief.presentation import dedupe_sentences
 
 LOGGER = logging.getLogger("newsletter_brief.model_mania")
 
@@ -183,7 +184,7 @@ def _is_text_model(model_id: str, modality: str, architecture: object = None) ->
 def _safe_blurb(value: object) -> str:
     if not isinstance(value, str):
         return ""
-    cleaned = " ".join(value.split())
+    cleaned = dedupe_sentences(value)
     if not cleaned or _PLUMBING.search(cleaned):
         return ""
     return cleaned[:600]

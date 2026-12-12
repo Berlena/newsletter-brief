@@ -12,6 +12,7 @@ from newsletter_brief.context_lookup import (
     parse_summary,
 )
 from newsletter_brief.models import Brief, NewsletterFeed, NewsletterItem, Section, Story
+from newsletter_brief.email_html import render_email
 from newsletter_brief.renderer import render_html
 from newsletter_brief.schema import SchemaError, parse_edition
 from newsletter_brief.synthesis import EDITION_INSTRUCTIONS, SynthesisError, ensure_grounded
@@ -97,12 +98,22 @@ class ContextRuleTests(unittest.TestCase):
             "The library budget was 1.8 million last year, so 2 million is a small increase.",
             EDITION_INSTRUCTIONS,
         )
+        self.assertIn(
+            "Interest rate changes by the Fed affect loans, mortgages, and savings.",
+            EDITION_INSTRUCTIONS,
+        )
+        self.assertIn("GDP figures signal the health of the economy.", EDITION_INSTRUCTIONS)
+        self.assertIn("textbook definition", EDITION_INSTRUCTIONS)
+        self.assertIn("leave context and context_source empty", EDITION_INSTRUCTIONS)
+        self.assertIn("tight factual", EDITION_INSTRUCTIONS)
         from newsletter_brief.schema import EDITION_JSON_SCHEMA
 
         context = EDITION_JSON_SCHEMA["properties"]["lead_story"]["properties"]["context"]
         source = EDITION_JSON_SCHEMA["properties"]["lead_story"]["properties"]["context_source"]
         self.assertIn("about 25 words", context["description"])
         self.assertIn("Not trivia", context["description"])
+        self.assertIn("textbook definition", context["description"])
+        self.assertIn("already stated", context["description"])
         self.assertIn("provided source", source["description"])
         self.assertIn("context", EDITION_JSON_SCHEMA["properties"]["lead_story"]["required"])
         self.assertIn("context_source", EDITION_JSON_SCHEMA["properties"]["lead_story"]["required"])
@@ -216,6 +227,60 @@ class ContextRuleTests(unittest.TestCase):
             public_demo=False,
         )
         self.assertNotIn('class="context"', render_html(quiet))
+
+    def test_textbook_padding_and_a_repeated_fact_are_left_off_the_card(self) -> None:
+        lead = Story(
+            title="A quiet lead for the fixture",
+            summary="The lead summary is a different sentence.",
+            why_it_matters="The lead line is not the card under test.",
+            key_fact="Lead fact",
+            source_label="Example Notes",
+            source_url=URL,
+        )
+        repeated = (
+            "Harbor Daily says the council votes on the library budget on Thursday."
+        )
+        story = Story(
+            title="The council votes Thursday on a 2 million library budget",
+            summary=repeated,
+            why_it_matters="The vote decides what the library can keep open.",
+            key_fact=repeated,
+            source_label="Harbor Daily",
+            source_url=URL,
+            reactions="",
+            context="Interest rate changes by the Fed affect loans, mortgages, and savings.",
+            context_source=WIKI,
+        )
+        defined = Story(
+            title="The statistics office published the quarterly GDP figure",
+            summary="Harbor Daily says the quarterly figure was 0.3 percent.",
+            why_it_matters="GDP figures signal the health of the economy.",
+            key_fact="0.3 percent",
+            source_label="Harbor Daily",
+            source_url=URL,
+            context="GDP figures signal the health of the economy and guide policy.",
+            context_source=WIKI,
+        )
+        brief = Brief(
+            synthetic=False,
+            title="Your Morning Brief",
+            edition="Wednesday",
+            edition_date=date(2026, 11, 18),
+            read_time_minutes=2,
+            opening_note="One letter.",
+            why_this_matters="The vote matches city services.",
+            top_lines=("The council votes Thursday on a 2 million library budget",),
+            lead_story=lead,
+            sections=(Section(name="City", stories=(story, defined)),),
+            public_demo=False,
+        )
+        for rendered in (render_html(brief), render_email(brief)):
+            self.assertEqual(1, rendered.count(repeated))
+            self.assertIn("The vote decides what the library can keep open.", rendered)
+            self.assertIn("0.3 percent", rendered)
+            self.assertNotIn("affect loans, mortgages", rendered)
+            self.assertNotIn("health of the economy", rendered)
+            self.assertNotIn("Interest rate changes", rendered)
 
     def test_a_lookup_error_is_skipped(self) -> None:
         def get(url: str) -> bytes:

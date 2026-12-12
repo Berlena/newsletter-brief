@@ -10,6 +10,9 @@
 title = "Your Morning Brief"
 # Shown on the masthead and in the footer. Change it for your own circle.
 audience = "curated for Lena & friends"
+# Shown under the wordmark on the page and in the email.
+# Set this to "" to leave that line out.
+subtitle = "the newsletter of the too many newsletters"
 
 [llm]
 # Optional. LLM_BASE_URL and LLM_MODEL override these.

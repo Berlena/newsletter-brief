@@ -7,7 +7,14 @@ from html import escape
 from urllib.parse import urlsplit
 
 from newsletter_brief.models import Brief, Figure, LumaEvent, ModelRelease, PulseItem, Section, Story
-from newsletter_brief.presentation import emphasize, section_anchor
+from newsletter_brief.presentation import (
+    DEFAULT_SUBTITLE,
+    card_copy,
+    dedupe_sentences,
+    emphasize,
+    repeats_stated_fact,
+    section_anchor,
+)
 
 _EXAMPLE_FIGURES = (
     Figure(
@@ -511,7 +518,7 @@ footer { margin-top: 56px; border-top: 1px solid var(--line); padding: 26px 0 40
 .foot .sig .mascot { width: 32px; height: 32px; }
 .foot b { color: var(--ink); font-weight: 500; }
 .foot .mono { font-size: 11.5px; color: var(--ink3); }
-.source-check { margin: 8px 0 0; }
+.foot-note { margin: 8px 0 0; }
 @media (max-width: 860px) {
   .top3-grid, .grid2 { grid-template-columns: 1fr; }
   .mast { flex-direction: column; align-items: flex-start; gap: 18px; }
@@ -711,12 +718,9 @@ def _same(left: str, right: str) -> bool:
     return " ".join(left.casefold().split()) == " ".join(right.casefold().split())
 
 
-def _paragraphs(story: Story, *, with_fact: bool = True) -> list[str]:
-    fields = [story.summary, story.why_it_matters, story.reactions]
-    if with_fact:
-        fields.insert(2, story.key_fact)
+def _lines(*parts: str) -> list[str]:
     chunks: list[str] = []
-    for raw in fields:
+    for raw in parts:
         text = emphasize(raw)
         if not text:
             continue
@@ -726,18 +730,18 @@ def _paragraphs(story: Story, *, with_fact: bool = True) -> list[str]:
     return chunks
 
 
-def _context_html(story: Story, accent: str) -> str:
-    text = emphasize(story.context)
-    if not text:
+def _context_html(text: str, source: str, accent: str) -> str:
+    shown = emphasize(text)
+    if not shown:
         return ""
     link = ""
-    if story.context_source:
-        url = escape(story.context_source, quote=True)
-        host = escape(urlsplit(story.context_source).hostname or "source")
+    if source:
+        url = escape(source, quote=True)
+        host = escape(urlsplit(source).hostname or "source")
         link = f' <a href="{url}" rel="noopener noreferrer">{host}</a>'
     return (
         f'<div class="context" style="--c:var(--{accent});--cs:var(--{accent}-s)">{_INFO}'
-        f"<span>{text}{link}</span></div>"
+        f"<span>{shown}{link}</span></div>"
     )
 
 
@@ -763,7 +767,8 @@ def _top_card(index: int, line: str) -> str:
 
 def _big(brief: Brief) -> str:
     lead = brief.lead_story
-    paragraphs = _paragraphs(lead, with_fact=False)
+    copy = card_copy(lead)
+    paragraphs = _lines(copy.summary, copy.why_it_matters, copy.reactions)
     opening = emphasize(brief.opening_note)
     if opening and not any(_same(opening, item) for item in paragraphs):
         paragraphs.append(opening)
@@ -771,11 +776,11 @@ def _big(brief: Brief) -> str:
     if why and not any(_same(why, item) for item in paragraphs):
         paragraphs.append(why)
     body = "".join(f"<p>{item}</p>" for item in paragraphs)
-    fact = emphasize(lead.key_fact)
+    fact = emphasize(copy.key_fact)
     chips = ""
-    if fact and not any(_same(fact, item) for item in paragraphs[:1]):
+    if fact and not any(_same(fact, item) for item in paragraphs):
         chips = f'<div class="chips"><span class="chip">{fact}</span></div>'
-    context = _context_html(lead, "big")
+    context = _context_html(copy.context, lead.context_source, "big")
     source = _source_link(lead.source_label, lead.source_url)
     meta = f'<div class="meta">{source}</div>' if source else ""
     return (
@@ -787,10 +792,10 @@ def _big(brief: Brief) -> str:
 
 
 def _story(story: Story, accent: str, number: int) -> str:
-    paragraphs = _paragraphs(story)
-    # The key fact is already folded into the body. Keep the headline as the row.
+    copy = card_copy(story)
+    paragraphs = _lines(copy.summary, copy.why_it_matters, copy.key_fact, copy.reactions)
     body = "".join(f"<p>{item}</p>" for item in paragraphs)
-    body += _context_html(story, accent)
+    body += _context_html(copy.context, story.context_source, accent)
     source = _source_link(story.source_label, story.source_url)
     source_row = f'<div class="meta src-line">{source}</div>' if source else ""
     return (
@@ -849,16 +854,20 @@ def _markets(figures: tuple[Figure, ...], note: str) -> str:
             continue
         when = figure.as_of or "not fetched"
         sources.append(f"{figure.source_name} · {when}")
-    detail = escape(note)
+    pieces: list[str] = []
+    if note.strip():
+        pieces.append(note.strip())
     if sources:
-        detail += " " + escape(" · ".join(dict.fromkeys(sources)))
+        pieces.append(" · ".join(dict.fromkeys(sources)))
+    detail = escape(" ".join(pieces))
+    note_html = f'<div class="note">{detail}</div>' if detail else ""
     return (
         '<section class="mod" id="figures" data-accent="mkt" '
         'style="--c:var(--mkt);--cs:var(--mkt-s)">'
         f'<div class="sec-head">{_icon("mkt")}<h2>Markets</h2>'
         '<span class="right"><span class="tag">Figures</span></span></div>'
         f'<table class="mk"><tbody>{"".join(rows)}</tbody></table>'
-        f'<div class="note">{detail}</div>'
+        f"{note_html}"
         "</section>"
     )
 
@@ -873,10 +882,12 @@ def _model_detail(release: ModelRelease) -> str:
         bits.append(release.input_per_million)
     if release.output_per_million:
         bits.append(release.output_per_million)
-    if release.blurb:
-        bits.append(release.blurb)
-    if release.note:
-        bits.append(release.note)
+    blurb = dedupe_sentences(release.blurb)
+    note = dedupe_sentences(release.note)
+    if blurb:
+        bits.append(blurb)
+    if note and not repeats_stated_fact(note, blurb):
+        bits.append(note)
     return " · ".join(bits)
 
 
@@ -987,31 +998,25 @@ def _tab(href: str, label: str, accent: str) -> str:
     )
 
 
-def _source_count(brief: Brief, *, demo: bool) -> int:
-    urls = {story.source_url for story in (brief.lead_story,) if story.source_url}
-    urls.update(
-        story.source_url
-        for section in brief.sections
-        for story in section.stories
-        if story.source_url
-    )
-    if not demo:
-        urls.update(event.source_url for event in brief.events if event.source_url)
-        urls.update(event.url for event in brief.luma_events if event.url)
-    return len(urls)
+def _tagline(subtitle: str) -> str:
+    text = " ".join(subtitle.split())
+    if not text:
+        return ""
+    return f'    <p class="tagline">{escape(text)}</p>\n'
 
 
-def render_html(brief: Brief, *, audience: str = "curated for Lena & friends") -> str:
+def render_html(
+    brief: Brief,
+    *,
+    audience: str = "curated for Lena & friends",
+    subtitle: str = DEFAULT_SUBTITLE,
+) -> str:
     """Render the public demo or a personal brief page."""
 
     demo = brief.public_demo
     quiet = _quiet(brief)
     figures = _EXAMPLE_FIGURES if demo else brief.figures
-    figure_note = (
-        "Example figures for the preview, not live quotes."
-        if demo
-        else "Fetched on their own. Not written by the summary."
-    )
+    figure_note = "Example figures for the preview, not live quotes." if demo else ""
     markets = _markets(figures, figure_note)
     models = _models(brief.model_releases)
     pulse = _pulse(brief.pulse)
@@ -1095,33 +1100,19 @@ def render_html(brief: Brief, *, audience: str = "curated for Lena & friends") -
         f"<span>{brief.read_time_minutes} min read</span>"
     )
     audience_html = escape(audience)
-    count = _source_count(brief, demo=demo)
-    link_word = "link" if count == 1 else "links"
     if demo:
-        check = (
-            f"Source check · {count} {link_word} in this edition, each one matched to an item in the inputs. "
-            "A link that isn’t in the inputs stops the build."
-        )
         title = "the gist · Synthetic demo"
         marker = ""
-        demo_line = (
-            f'<p class="source-check mono" aria-label="Demo architecture">{escape(check)} '
-            "Synthetic demo · fictional sources, no inbox data.</p>"
-        )
-        check = ""
     else:
-        check = (
-            f"Source check · {count} {link_word} in this edition, each one matched to an item in the inputs. "
-            "Figure links point at the data source. "
-            "A link that isn’t in the inputs stops the build."
-        )
         title = f"the gist · {brief.title}"
         marker = ' data-brief="empty"' if quiet else ""
-        extra = f" {escape(brief.input_note)}" if brief.input_note else ""
-        demo_line = f'<p class="source-check mono">{escape(check)}{extra}</p>'
-        check = ""
-    footer_check = f'<p class="source-check mono">{escape(check)}</p>' if check else demo_line
+    footer_note = ""
+    if not demo and brief.input_note:
+        footer_note = (
+            f'  <div class="wrap"><p class="foot-note mono">{escape(brief.input_note)}</p></div>\n'
+        )
     empty_attr = marker
+    tagline = _tagline(subtitle)
     return (
         "<!doctype html>\n"
         f'<html lang="en" data-theme="light"{empty_attr}>\n'
@@ -1141,7 +1132,7 @@ def render_html(brief: Brief, *, audience: str = "curated for Lena & friends") -
         f"      {_mascot('mascot', 'the gist mascot, a small round face with big round glasses')}\n"
         '      <h1 class="wordmark">the gist</h1>\n'
         "    </div>\n"
-        '    <p class="tagline">Only what matters. Nothing you have to skim past.</p>\n'
+        f"{tagline}"
         "  </div>\n"
         '  <div class="mast-right">\n'
         f'    <span class="pill-curated"><span class="avs"><span></span><span></span><span></span></span>'
@@ -1186,7 +1177,7 @@ def render_html(brief: Brief, *, audience: str = "curated for Lena & friends") -
         f"<span><b>the gist</b> · {audience_html}</span></span>\n"
         f'    <span class="mono">{escape(_date_bits(day))} · {escape(_edition_kind(day))}</span>\n'
         "  </div>\n"
-        f'  <div class="wrap">{footer_check}</div>\n'
+        f"{footer_note}"
         "</footer>\n"
         f"{_SCRIPT}\n"
         "</body>\n</html>\n"

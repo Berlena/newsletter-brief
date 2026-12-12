@@ -115,8 +115,18 @@ class MarketsFallbackTests(unittest.TestCase):
         self.assertIn("1.1000", html)
         self.assertNotIn(">Show<", html)
         self.assertNotIn(">Hide<", html)
-        self.assertIn("Not written by the summary.", html)
+        self.assertNotIn("Not written by the summary.", html)
+        self.assertNotIn("Fetched on their own.", html)
+        self.assertIn("ECB reference rate · 2026-11-17", html)
+        self.assertIn("CoinGecko · not fetched", html)
         self.assertIn(">Radar<", html)
+        email = render_email(_brief())
+        self.assertNotIn("Not written by the summary.", email)
+        self.assertNotIn("Fetched on their own.", email)
+        self.assertIn("ECB reference rate", email)
+        self.assertIn("2026-11-17", email)
+        self.assertIn("CoinGecko", email)
+        self.assertIn("not fetched", email)
 
 
 class ManySectionTests(unittest.TestCase):
