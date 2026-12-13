@@ -271,3 +271,34 @@ def short_figure_label(figure: Figure) -> str:
 def figures_line(figures: tuple[Figure, ...] | list[Figure]) -> str:
     parts = [f"{escape(short_figure_label(figure))} {escape(figure.value)}" for figure in figures]
     return " · ".join(parts)
+
+
+def _short_market_source(name: str) -> str:
+    cleaned = " ".join(name.split())
+    if not cleaned or cleaned.casefold() == "example":
+        return ""
+    folded = cleaned.casefold()
+    if "ecb" in folded:
+        return "ECB"
+    if "coingecko" in folded:
+        return "CoinGecko"
+    return cleaned
+
+
+def market_source_line(figures: tuple[Figure, ...] | list[Figure]) -> str:
+    """One muted source line, deduped by source. Cells do not repeat it."""
+
+    order: list[str] = []
+    seen: dict[str, str] = {}
+    for figure in figures:
+        short = _short_market_source(figure.source_name)
+        if not short:
+            continue
+        when = figure.as_of.strip() or "not fetched"
+        if short not in seen:
+            seen[short] = when
+            order.append(short)
+            continue
+        if seen[short] == "not fetched" and when != "not fetched":
+            seen[short] = when
+    return " · ".join(f"{name} · {seen[name]}" for name in order)

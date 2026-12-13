@@ -375,8 +375,8 @@ def parse_edition(
     raw_sections = obj["sections"]
     if not isinstance(raw_sections, list):
         raise SchemaError("brief.sections must be an array")
-    if not 1 <= len(raw_sections) <= 12:
-        raise SchemaError("brief.sections must contain 1 to 12 sections")
+    if len(raw_sections) > 12:
+        raise SchemaError("brief.sections must contain at most 12 sections")
 
     sections: list[Section] = []
     section_names: set[str] = set()
@@ -505,12 +505,24 @@ def build_edition_schema(
         "edition": {"type": "string", "maxLength": 80},
         "date": {"type": "string", "maxLength": 10},
         "read_time_minutes": {"type": "integer", "minimum": 1, "maximum": 30},
-        "opening_note": {"type": "string", "maxLength": 360},
+        "opening_note": {
+            "type": "string",
+            "maxLength": 360,
+            "description": (
+                "Through-line only when two or more distinct stories share a thread. "
+                "Empty when there is one story or one source."
+            ),
+        },
         "why_this_matters": {"type": "string", "maxLength": 400},
         "facts": {
             "type": "array",
             "minItems": 1,
             "maxItems": fact_count,
+            "description": (
+                "At most fact_count lines, scaled to the items. "
+                "At most 2 when the input is one story or one source. "
+                "Do not restate one story as several lines."
+            ),
             "items": {
                 "type": "string",
                 "maxLength": 120,
@@ -520,8 +532,13 @@ def build_edition_schema(
         "lead_story": story,
         "sections": {
             "type": "array",
-            "minItems": 1,
+            "minItems": 0,
             "maxItems": 12,
+            "description": (
+                "Story groups that are not the lead. "
+                "Omit a section that would only repeat the lead. "
+                "Empty when the lead is the only story."
+            ),
             "items": {
                 "type": "object",
                 "additionalProperties": False,

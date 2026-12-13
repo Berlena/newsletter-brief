@@ -288,6 +288,9 @@ class EditionGroundingTests(unittest.TestCase):
         self.assertIn("who did what", lead["title"]["description"])
         self.assertIn("About 15 words", lead["title"]["description"])
         self.assertIn("vague three-word phrases", lead["title"]["description"])
+        self.assertIn("at most 2 facts", EDITION_INSTRUCTIONS)
+        self.assertIn("Leave opening_note empty", EDITION_INSTRUCTIONS)
+        self.assertIn("Do not repeat the lead story inside a section", EDITION_INSTRUCTIONS)
         self.assertIn("plain words", lead["why_it_matters"]["description"])
         self.assertIn("why it matters", lead["why_it_matters"]["description"])
         self.assertEqual(
@@ -333,6 +336,82 @@ class RetryAndCostTests(unittest.TestCase):
         )
         self.assertEqual("Library budget vote", brief.lead_story.title)
         self.assertEqual(["mock-model", "mock-model"], calls)
+        self.assertEqual((), brief.sections)
+        self.assertEqual("", brief.opening_note)
+
+    def test_a_single_story_does_not_fill_every_slot(self) -> None:
+        payload = _edition_payload()
+        payload["facts"] = [
+            "The council votes on the library budget on Thursday",
+            "Thursday is the day of the library budget vote",
+            "The library budget vote is the only item on Thursday",
+            "Readers should remember the Thursday library budget vote",
+            "The Thursday library budget vote is the whole letter",
+        ]
+        payload["opening_note"] = "One letter, about the library."
+        brief = live_edition_synthesis(
+            _edition_feed(),
+            api_key="k",
+            model="mock-model",
+            base_url=DEFAULT_BASE_URL,
+            title="Your Morning Brief",
+            client=_client(FakeCompletions(json.dumps(payload))),
+        )
+        self.assertEqual((), brief.sections)
+        self.assertEqual("", brief.opening_note)
+        self.assertLessEqual(len(brief.top_lines), 2)
+        self.assertGreaterEqual(len(brief.top_lines), 1)
+
+        second = "https://harbor-daily.example/river"
+        other = {
+            "title": "The river gauge crossed its winter line",
+            "summary": "Harbor Daily says the gauge crossed the winter line.",
+            "why_it_matters": "The crossing changes the flood watch.",
+            "key_fact": "The gauge crossed the line",
+            "source_label": "Harbor Daily",
+            "source_url": second,
+            "reactions": "",
+            "context": "",
+            "context_source": "",
+        }
+        paired = _edition_payload()
+        paired["opening_note"] = "The vote and the river are the morning."
+        paired["facts"] = [
+            "The council votes on the library budget on Thursday",
+            "The river gauge crossed its winter line",
+        ]
+        paired["sections"] = [
+            {"name": "City", "stories": [paired["lead_story"], other]},
+            {"name": "Read Longer", "stories": [paired["lead_story"]]},
+        ]
+        feed = _edition_feed()
+        feed = NewsletterFeed(
+            synthetic=False,
+            edition_date=feed.edition_date,
+            items=feed.items
+            + (
+                NewsletterItem(
+                    item_id="m2",
+                    publication="Harbor Daily",
+                    topic="River",
+                    title="River gauge",
+                    excerpt="The gauge crossed the winter line.",
+                    source_url=second,
+                ),
+            ),
+        )
+        kept = live_edition_synthesis(
+            feed,
+            api_key="k",
+            model="mock-model",
+            base_url=DEFAULT_BASE_URL,
+            title="Your Morning Brief",
+            client=_client(FakeCompletions(json.dumps(paired))),
+        )
+        self.assertEqual("The vote and the river are the morning.", kept.opening_note)
+        self.assertEqual(["City"], [section.name for section in kept.sections])
+        self.assertEqual([second], [story.source_url for story in kept.sections[0].stories])
+        self.assertEqual(2, len(kept.top_lines))
 
     def test_a_second_schema_failure_writes_nothing(self) -> None:
         class Completions:

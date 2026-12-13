@@ -12,6 +12,7 @@ from newsletter_brief.presentation import (
     card_copy,
     dedupe_sentences,
     emphasize,
+    market_source_line,
     repeats_stated_fact,
     section_anchor,
 )
@@ -839,7 +840,6 @@ def _markets(figures: tuple[Figure, ...], note: str) -> str:
     if not figures:
         return ""
     rows = []
-    sources: list[str] = []
     for figure in figures:
         label, kind = _market_label(figure)
         small = f"<small>{escape(kind)}</small>" if kind else ""
@@ -849,15 +849,12 @@ def _markets(figures: tuple[Figure, ...], note: str) -> str:
             f'<td class="val">{escape(figure.value)}</td>'
             "</tr>"
         )
-        if figure.source_name.casefold() == "example":
-            continue
-        when = figure.as_of or "not fetched"
-        sources.append(f"{figure.source_name} · {when}")
     pieces: list[str] = []
     if note.strip():
         pieces.append(note.strip())
-    if sources:
-        pieces.append(" · ".join(dict.fromkeys(sources)))
+    source_line = market_source_line(figures)
+    if source_line:
+        pieces.append(source_line)
     detail = escape(" ".join(pieces))
     note_html = f'<div class="note">{detail}</div>' if detail else ""
     return (

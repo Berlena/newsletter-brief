@@ -9,8 +9,8 @@ from html import escape
 
 from newsletter_brief.email_html import render_email
 from newsletter_brief.models import Brief, Figure, Section, Story
-from newsletter_brief.presentation import DARK, LIGHT, NUMBER_BG, NUMBER_FG, PILL_COLORS
 from newsletter_brief.renderer import render_html
+from newsletter_brief.synthesis import assemble_edition
 
 NAMES = (
     "AI",
@@ -73,40 +73,38 @@ def _brief() -> Brief:
 
 
 def _gmail(html: str) -> str:
-    """Drop the style block and unwrap details, the way Gmail strips them."""
+    """Drop the style block, the way Gmail strips a head style."""
 
-    html = re.sub(r"<style\b[^>]*>.*?</style>", "", html, flags=re.IGNORECASE | re.DOTALL)
-    html = re.sub(r"</?details\b[^>]*>", "", html, flags=re.IGNORECASE)
-    html = re.sub(r"</?summary\b[^>]*>", "", html, flags=re.IGNORECASE)
-    return html
+    return re.sub(r"<style\b[^>]*>.*?</style>", "", html, flags=re.IGNORECASE | re.DOTALL)
 
 
 class MarketsFallbackTests(unittest.TestCase):
-    def test_email_keeps_a_compact_line_when_details_are_stripped(self) -> None:
+    def test_email_markets_is_one_visible_column_without_a_toggle(self) -> None:
         html = render_email(_brief())
-        self.assertIn("<details", html)
-        self.assertIn("<summary", html)
-        self.assertIn('class="markets-compact wine"', html)
-        self.assertIn('class="sum-label wine"', html)
-        self.assertIn('class="markets-full"', html)
-        self.assertIn("details.markets-details > summary .sum-label", html)
-        self.assertIn("details.markets-details[open] .markets-full", html)
-        self.assertIn("details.markets-details + .markets-compact", html)
-        self.assertRegex(html, r'class="sum-label wine"[^>]*style="[^"]*display:none')
-        self.assertRegex(html, r'class="markets-full"[^>]*style="[^"]*display:none')
-        compact = html.split('class="markets-compact wine"', 1)[1]
-        self.assertIn("EUR/USD 1.1000", compact)
-        self.assertIn("Bitcoin unavailable", compact)
-        self.assertNotIn("display:none", compact.split(">", 1)[0])
+        self.assertNotIn("<details", html.casefold())
+        self.assertNotIn("<summary", html.casefold())
+        self.assertNotIn("markets-compact", html)
+        self.assertNotIn("markets-full", html)
+        self.assertNotIn("width=\"50%\"", html)
+        self.assertEqual(1, html.count(">Markets<"))
+        self.assertIn("EUR/USD", html)
+        self.assertIn("1.1000", html)
+        self.assertIn("Bitcoin", html)
+        self.assertIn("unavailable", html)
+        self.assertNotIn("EUR/USD 1.1000", html)
+        self.assertNotIn("Markets ·", html)
+        source = "ECB · 2026-11-17 · CoinGecko · not fetched"
+        self.assertEqual(1, html.count(source))
+        self.assertNotIn("ECB reference rate", html)
+        self.assertNotIn("Show the figures", html)
 
         stripped = _gmail(html)
-        self.assertNotIn("<details", stripped.casefold())
-        self.assertNotIn("<summary", stripped.casefold())
-        self.assertIn("EUR/USD 1.1000", stripped)
-        self.assertIn("Bitcoin unavailable", stripped)
-        self.assertRegex(stripped, r'class="markets-full"[^>]*style="[^"]*display:none')
-        self.assertRegex(stripped, r'class="sum-label wine"[^>]*style="[^"]*display:none')
-        self.assertNotIn("Show the figures", stripped)
+        self.assertIn("EUR/USD", stripped)
+        self.assertIn("1.1000", stripped)
+        self.assertIn("Bitcoin", stripped)
+        self.assertIn(source, stripped)
+        markets = stripped.split('id="figures"', 1)[1]
+        self.assertNotIn("display:none", markets)
 
     def test_page_shows_markets_without_a_toggle(self) -> None:
         html = render_html(_brief())
@@ -117,70 +115,134 @@ class MarketsFallbackTests(unittest.TestCase):
         self.assertNotIn(">Hide<", html)
         self.assertNotIn("Not written by the summary.", html)
         self.assertNotIn("Fetched on their own.", html)
-        self.assertIn("ECB reference rate · 2026-11-17", html)
+        self.assertIn("ECB · 2026-11-17", html)
         self.assertIn("CoinGecko · not fetched", html)
+        self.assertNotIn("ECB reference rate", html)
         self.assertIn(">Radar<", html)
         email = render_email(_brief())
         self.assertNotIn("Not written by the summary.", email)
         self.assertNotIn("Fetched on their own.", email)
-        self.assertIn("ECB reference rate", email)
-        self.assertIn("2026-11-17", email)
-        self.assertIn("CoinGecko", email)
-        self.assertIn("not fetched", email)
+        self.assertIn("ECB · 2026-11-17", email)
+        self.assertIn("CoinGecko · not fetched", email)
 
 
 class ManySectionTests(unittest.TestCase):
-    def test_sections_keep_config_order_and_cycle_pill_colors(self) -> None:
+    def test_sections_keep_config_order_as_kickers(self) -> None:
         page = render_html(_brief())
         email = render_email(_brief())
         for html in (page, email):
             markers = [f">{escape(name)}<" for name in NAMES]
             positions = [html.index(marker) for marker in markers]
             self.assertEqual(sorted(positions), positions)
-        backgrounds = []
-        for name in NAMES:
-            label = escape(name)
-            match = re.search(
-                rf"background:(#[0-9a-fA-F]{{6}});color:#[0-9a-fA-F]{{6}}[^>]*>{re.escape(label)}<",
-                email,
-            )
-            self.assertIsNotNone(match, name)
-            assert match is not None
-            backgrounds.append(match.group(1).lower())
-        self.assertEqual(PILL_COLORS[0][0], backgrounds[0])
-        self.assertEqual(PILL_COLORS[1][0], backgrounds[1])
-        self.assertEqual(PILL_COLORS[0][0], backgrounds[2])
-        self.assertEqual(PILL_COLORS[1][0], backgrounds[7])
+        self.assertNotIn("border-radius:999px", email)
+        self.assertIn("border-bottom:2px solid #34466C", email)
+        self.assertIn('bgcolor="#F9FAFB"', email)
+        self.assertIn("1.", email)
+        self.assertIn("Georgia", email)
         self.assertIn("--ai:", page)
         self.assertIn("--fin:", page)
         self.assertIn("--mkt:", page)
         self.assertIn("Lena Air", page)
-        self.assertIn("Lena Air", email)
+        self.assertNotIn("Lena Air", email)
         self.assertNotIn("Inter", page)
         self.assertNotIn("Inter", email)
         self.assertIn("#232730", page)
         self.assertIn("#7c93c3", page)
-        self.assertIn(LIGHT["ink"], email)
-        self.assertIn(NUMBER_BG, email)
-        self.assertIn("#dce5ee", email)
         self.assertNotIn("#4a1028", page)
         self.assertNotIn("#d0e79b", page)
 
-    def test_dark_mode_paints_the_circle_and_lifts_faint_text(self) -> None:
+    def test_email_forces_light_mode_and_drops_the_dev_footer(self) -> None:
         html = render_email(_brief())
-        self.assertNotRegex(html, r'<td[^>]*class="num"')
-        self.assertIn('<div class="num"', html)
-        self.assertIn('class="sum-label wine"', html)
-        self.assertIn('class="markets-compact wine"', html)
+        self.assertIn('<meta name="color-scheme" content="light only">', html)
+        self.assertIn('<meta name="supported-color-schemes" content="light">', html)
+        self.assertIn("color-scheme: light only", html)
+        self.assertIn("supported-color-schemes: light", html)
+        self.assertNotIn("prefers-color-scheme", html)
+        self.assertIn('bgcolor="#F8F9FA"', html)
+        self.assertIn('bgcolor="#FFFFFF"', html)
+        self.assertIn("#111827", html)
+        self.assertIn("#4B5563", html)
+        self.assertIn("#E5E7EB", html)
+        self.assertIn("#25324B", html)
+        self.assertIn("#34466C", html)
         self.assertNotIn("Why it matters.", html)
         self.assertNotIn("Key fact.", html)
         self.assertIn("It belongs in the brief.", html)
-        dark = html.split("prefers-color-scheme: dark", 1)[1]
-        for color in (DARK["paper"], DARK["ink"], DARK["muted"], DARK["clay"], NUMBER_BG, NUMBER_FG):
-            self.assertIn(color, dark)
-        self.assertIn(".label", dark)
-        self.assertIn("a.link", dark)
-        self.assertIn("span.wine", dark)
+        self.assertIn("Why·", html)
+        self.assertIn("That's it for today.", html)
+        self.assertNotIn("The links above are the ones that were in the inputs.", html)
+        self.assertNotIn("Today's through-line", html)
+        self.assertNotIn("One quiet line.", html)
+
+
+class QuietDayEmailTests(unittest.TestCase):
+    def test_one_source_omits_the_through_line_and_two_sources_keep_it(self) -> None:
+        single = _brief()
+        quiet = render_email(single)
+        self.assertNotIn("Today's through-line", quiet)
+
+        other = _story("A second card with its own source")
+        other = Story(
+            title=other.title,
+            summary="A different placeholder about a second source.",
+            why_it_matters="It is a second story.",
+            key_fact="Two sources",
+            source_label="Other Notes",
+            source_url="https://other-notes.example/story",
+        )
+        paired = Brief(
+            synthetic=False,
+            title=single.title,
+            edition=single.edition,
+            edition_date=single.edition_date,
+            read_time_minutes=single.read_time_minutes,
+            opening_note="Two letters share a thread.",
+            why_this_matters=single.why_this_matters,
+            top_lines=single.top_lines,
+            lead_story=single.lead_story,
+            sections=(Section(name="City", stories=(other,)),),
+            public_demo=False,
+        )
+        shown = render_email(paired)
+        self.assertIn("Today's through-line", shown)
+        self.assertIn("Two letters share a thread.", shown)
+        self.assertIn(">City<", shown)
+
+    def test_assembly_caps_one_story_and_drops_the_repeated_card(self) -> None:
+        story = _story("One letter fills the morning")
+        brief = _brief()
+        padded = Brief(
+            synthetic=False,
+            title=brief.title,
+            edition=brief.edition,
+            edition_date=brief.edition_date,
+            read_time_minutes=brief.read_time_minutes,
+            opening_note="The same letter, restated.",
+            why_this_matters="It is still one letter.",
+            top_lines=(
+                "The council posted one letter about the library budget",
+                "That same letter says the library budget is the whole note",
+                "The letter repeats the library budget as the only item",
+                "Readers get the library budget again in a fourth line",
+                "A fifth line restates the library budget from the letter",
+            ),
+            lead_story=story,
+            sections=(
+                Section(name="City", stories=(story,)),
+                Section(name="Read Longer", stories=(story,)),
+            ),
+            public_demo=False,
+        )
+        shaped = assemble_edition(padded, fact_count=5)
+        self.assertEqual((), shaped.sections)
+        self.assertEqual("", shaped.opening_note)
+        self.assertLessEqual(len(shaped.top_lines), 2)
+        self.assertGreaterEqual(len(shaped.top_lines), 1)
+        email = render_email(shaped)
+        self.assertNotIn("Today's through-line", email)
+        self.assertNotIn(">City<", email)
+        self.assertNotIn(">Read Longer<", email)
+        self.assertEqual(1, email.count("One letter fills the morning"))
 
 
 if __name__ == "__main__":
