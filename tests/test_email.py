@@ -7,7 +7,7 @@ import unittest
 from datetime import date
 from html import escape
 
-from newsletter_brief.email_html import render_email
+from newsletter_brief.email_html import BLINK_SRC, WAVE_SRC, mascot_files, render_email
 from newsletter_brief.models import Brief, Figure, Section, Story
 from newsletter_brief.renderer import render_html
 from newsletter_brief.synthesis import assemble_edition
@@ -186,12 +186,33 @@ class ManySectionTests(unittest.TestCase):
         self.assertNotIn("Key fact.", html)
         self.assertIn("It belongs in the brief.", html)
         self.assertIn("That's it for today.", html)
+        self.assertIn(f'src="{BLINK_SRC}"', html)
+        self.assertIn(f'src="{WAVE_SRC}"', html)
+        self.assertIn('alt="the gist mascot"', html)
+        self.assertIn('alt="the gist mascot waving"', html)
+        self.assertIn('width="46"', html)
+        self.assertIn('height="46"', html)
+        self.assertIn('width="32"', html)
+        self.assertIn('height="32"', html)
+        self.assertIn("gp-glass", html)
+        self.assertIn("backdrop-filter:blur(14px)", html)
+        self.assertIn("text-align:center", html)
         self.assertNotIn("The links above are the ones that were in the inputs.", html)
         self.assertNotIn("Today's through-line", html)
         self.assertNotIn("One quiet line.", html)
         self.assertIn("First fact", html)
         self.assertNotIn("Second fact", html)
         self.assertNotIn("Third fact", html)
+
+
+class MascotGifTests(unittest.TestCase):
+    def test_each_gif_is_animated_and_opens_on_a_still_frame(self) -> None:
+        files = mascot_files()
+        self.assertEqual(("gist-mascot-blink", "gist-mascot-waving"), tuple(item[0] for item in files))
+        for _cid, path in files:
+            data = path.read_bytes()
+            self.assertTrue(data.startswith(b"GIF89a"), path.name)
+            self.assertGreater(data.count(b"\x21\xf9"), 1, path.name)
 
 
 class QuietDayEmailTests(unittest.TestCase):

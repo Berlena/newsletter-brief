@@ -8,8 +8,9 @@ flip. The browser page keeps its own layout.
 
 from __future__ import annotations
 
-from html import escape
 from datetime import date
+from html import escape
+from pathlib import Path
 
 from newsletter_brief.model_mania import ARTIFICIAL_ANALYSIS_URL, LMARENA_URL
 from newsletter_brief.models import Brief, Figure, LumaEvent, ModelRelease, PulseItem, Section, Story
@@ -51,6 +52,33 @@ _TOPIC = {
     "big": ("AI", "#eef2fa", "#7c93c3"),
 }
 
+BLINK_CID = "gist-mascot-blink"
+WAVE_CID = "gist-mascot-waving"
+BLINK_SRC = f"cid:{BLINK_CID}"
+WAVE_SRC = f"cid:{WAVE_CID}"
+
+_ASSETS = Path(__file__).resolve().parent / "assets"
+_SHEEN = (
+    "background-image:linear-gradient(180deg,rgba(255,255,255,.55) 0%,rgba(255,255,255,.12) 100%);"
+    "border:1px solid rgba(255,255,255,.85);box-shadow:inset 0 1px 0 rgba(255,255,255,.75);"
+)
+_ICON_SHEEN = (
+    "background-image:linear-gradient(180deg,rgba(255,255,255,.62) 0%,rgba(255,255,255,.22) 46%,rgba(255,255,255,0) 100%);"
+    "border:1px solid rgba(255,255,255,.92);"
+    "box-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 4px 14px rgba(37,50,75,.07);"
+    "box-sizing:border-box;"
+)
+
+
+def mascot_files() -> tuple[tuple[str, Path], tuple[str, Path]]:
+    """CID name and GIF path for the blink and wave mascots."""
+
+    return (
+        (BLINK_CID, _ASSETS / "gist-mascot-blink.gif"),
+        (WAVE_CID, _ASSETS / "gist-mascot-waving.gif"),
+    )
+
+
 _HEAD_CSS = f"""
 @font-face {{ font-family: 'Lena Air'; src: url('https://lenaschaefer.me/fonts/LenaAirStudy-Regular.ttf') format('truetype'); font-weight: 400; }}
 @font-face {{ font-family: 'Lena Air'; src: url('https://lenaschaefer.me/fonts/LenaAirStudy-Medium.ttf') format('truetype'); font-weight: 500; }}
@@ -63,7 +91,8 @@ img, svg {{ border: 0; }}
 [data-ogsc] body, [data-ogsb] body, body[data-ogsb], body[data-ogsc] {{ background-color: {_CANVAS} !important; color: {_INK} !important; }}
 [data-ogsb] .gp-page, [data-ogsc] .gp-page {{ background-color: {_CANVAS} !important; }}
 [data-ogsb] .gp-card, [data-ogsc] .gp-card {{ background-color: {_CARD} !important; }}
-[data-ogsb] .gp-band, [data-ogsc] .gp-band {{ background-color: {_BAND} !important; }}
+[data-ogsb] .gp-band, [data-ogsc] .gp-band {{ background-color: {_CANVAS} !important; }}
+[data-ogsb] .gp-glass, [data-ogsc] .gp-glass {{ background-color: {_BAND} !important; }}
 [data-ogsb] .gp-soft, [data-ogsc] .gp-soft {{ background-color: {_SOFT} !important; }}
 [data-ogsc] .gp-ink, [data-ogsc] h1, [data-ogsc] p.gp-ink, [data-ogsc] .gp-ink span {{ color: {_INK} !important; }}
 u + .body {{ background-color: {_CANVAS} !important; color: {_INK} !important; }}
@@ -71,34 +100,11 @@ u + .body {{ background-color: {_CANVAS} !important; color: {_INK} !important; }
   :root, html, body {{ color-scheme: light only !important; background-color: {_CANVAS} !important; color: {_INK} !important; }}
   .gp-page {{ background-color: {_CANVAS} !important; color: {_INK} !important; }}
   .gp-card {{ background-color: {_CARD} !important; color: {_INK} !important; }}
-  .gp-band {{ background-color: {_BAND} !important; }}
+  .gp-band {{ background-color: {_CANVAS} !important; }}
+  .gp-glass {{ background-color: {_BAND} !important; }}
   .gp-soft {{ background-color: {_SOFT} !important; }}
 }}
 """
-
-_MASCOT = (
-    '<svg aria-hidden="true" height="{h}" style="display:block;width:{h}px;height:{h}px;" '
-    'viewBox="0 0 64 64" width="{h}">'
-    '<circle cx="32" cy="34" fill="#fffdfb" r="25" stroke="#e3e5ea" stroke-width="1.2"></circle>'
-    '<path d="M6.5 28.5C4.6 27.6 3.4 28.4 3 30.4" fill="none" stroke="#7c93c3" '
-    'stroke-linecap="round" stroke-width="2.6"></path>'
-    '<path d="M57.5 28.5c1.9-.9 3.1-.1 3.5 1.9" fill="none" stroke="#7c93c3" '
-    'stroke-linecap="round" stroke-width="2.6"></path>'
-    '<circle cx="19.6" cy="31.5" fill="#eef2fa" r="12.4"></circle>'
-    '<circle cx="44.4" cy="31.5" fill="#eef2fa" r="12.4"></circle>'
-    '<circle cx="19.6" cy="31.5" fill="none" r="12.4" stroke="#7c93c3" stroke-width="3"></circle>'
-    '<circle cx="44.4" cy="31.5" fill="none" r="12.4" stroke="#7c93c3" stroke-width="3"></circle>'
-    '<path d="M32 29.6c-1.4-1.6-2.6-1.6-4 0" fill="none" stroke="#7c93c3" '
-    'stroke-linecap="round" stroke-width="3"></path>'
-    '<ellipse cx="20.4" cy="32.2" fill="#232730" rx="3.7" ry="4.3"></ellipse>'
-    '<ellipse cx="45.2" cy="32.2" fill="#232730" rx="3.7" ry="4.3"></ellipse>'
-    '<circle cx="21.8" cy="30.4" fill="#ffffff" r="1.35"></circle>'
-    '<circle cx="46.6" cy="30.4" fill="#ffffff" r="1.35"></circle>'
-    '<ellipse cx="11.6" cy="44.6" fill="#7c93c3" fill-opacity=".28" rx="3.1" ry="1.9"></ellipse>'
-    '<ellipse cx="52.4" cy="44.6" fill="#7c93c3" fill-opacity=".28" rx="3.1" ry="1.9"></ellipse>'
-    '<path d="M28.6 49.4c1 1.5 2.2 2.2 3.4 2.2s2.4-.7 3.4-2.2" fill="none" '
-    'stroke="#232730" stroke-linecap="round" stroke-width="2"></path></svg>'
-)
 
 _ICON = {
     "seconds": (
@@ -299,10 +305,17 @@ def _topic(name: str, index: int) -> tuple[str, str, str]:
 
 def _chip(label: str, background: str) -> str:
     return (
-        f'<span style="display:inline-block;background:{background};color:{_INK};'
-        f"font-family:{_MONO};font-size:10px;font-weight:400;letter-spacing:.06em;"
-        f"text-transform:uppercase;border-radius:6px;padding:2px 6px;line-height:1.4;"
-        f'white-space:nowrap;vertical-align:middle;">{escape(label)}</span>'
+        f'<span style="display:inline-block;background:{background};background-color:{background};'
+        f"{_SHEEN}color:{_INK};font-family:{_MONO};font-size:10px;font-weight:400;"
+        f"letter-spacing:.06em;text-transform:uppercase;border-radius:6px;padding:2px 6px;"
+        f'line-height:1.4;white-space:nowrap;vertical-align:middle;">{escape(label)}</span>'
+    )
+
+
+def _mascot_img(src: str, alt: str, size: int) -> str:
+    return (
+        f'<img alt="{escape(alt)}" height="{size}" width="{size}" src="{escape(src, quote=True)}" '
+        f'style="display:block;width:{size}px;height:{size}px;border:0;">'
     )
 
 
@@ -316,7 +329,8 @@ def _icon(kind: str) -> str:
     )
     return (
         f'<span style="display:inline-block;width:30px;height:30px;border-radius:9px;'
-        f"background:{background};text-align:center;line-height:30px;vertical-align:middle;\">{svg}</span>"
+        f"background:{background};background-color:{background};{_ICON_SHEEN}"
+        f'text-align:center;line-height:28px;vertical-align:middle;">{svg}</span>'
     )
 
 
@@ -439,8 +453,7 @@ def _band(present: list[str]) -> str:
             continue
         weight = "500" if first else "400"
         color = _INK if first else _INK2
-        background = _CARD if first else "transparent"
-        fill = f"background:{background};" if first else ""
+        fill = f"background:{_CARD};" if first else ""
         chips.append(
             f'<span style="display:inline-block;white-space:nowrap;font-family:{_FONT};'
             f"font-size:11px;color:{color};font-weight:{weight};padding:5px 4px;border-radius:999px;"
@@ -450,32 +463,61 @@ def _band(present: list[str]) -> str:
             f"{escape(label)}</span>"
         )
         first = False
-    inner = (
-        _gap(9)
-        + f'<div style="line-height:1;">{"".join(chips)}</div>'
-        + _gap(9)
+    glass = (
+        f'<div class="gp-glass" style="color-scheme:light only;border-radius:18px;background:{_BAND};'
+        "background-color:rgba(238,242,250,.72);"
+        "background-image:linear-gradient(180deg,rgba(255,255,255,.78) 0%,rgba(255,255,255,.34) 52%,rgba(255,255,255,.5) 100%);"
+        "border:1px solid rgba(255,255,255,.92);"
+        "box-shadow:inset 0 1px 0 rgba(255,255,255,.95),0 10px 30px rgba(37,50,75,.07);"
+        "padding:8px 4px;-webkit-backdrop-filter:blur(14px) saturate(1.15);"
+        f'backdrop-filter:blur(14px) saturate(1.15);">'
+        f'<div style="line-height:1;text-align:center;">{"".join(chips)}</div></div>'
     )
+    # Solid periwinkle behind the sheen so Gmail and Outlook keep a pill.
     column = _table(
         _BAND,
-        _tr(_BAND, _td(_BAND, inner, align="left", style=f"font-family:{_FONT};color:{_INK};padding:0;")),
-        width="100%",
-        extra="max-width:560px;",
+        _tr(
+            _BAND,
+            _td(
+                _BAND,
+                glass,
+                align="center",
+                style=(
+                    "color-scheme:light only;text-align:center;padding:0;border-radius:18px;"
+                    "background-image:linear-gradient(180deg,rgba(255,255,255,.78) 0%,rgba(255,255,255,.34) 52%,rgba(255,255,255,.5) 100%);"
+                ),
+                css="gp-glass",
+            ),
+        ),
+        css="gp-glass",
+        extra="max-width:560px;border-radius:18px;",
     )
     return _tr(
-        _BAND,
-        _td(_BAND, column, align="center", style="padding:0 6px;", css="gp-band"),
+        _CANVAS,
+        _td(
+            _CANVAS,
+            column,
+            align="center",
+            style=(
+                "color-scheme:light only;padding:6px 12px;text-align:center;"
+                "background-image:radial-gradient(70% 120% at 18% 50%,rgba(155,142,199,.20) 0%,rgba(155,142,199,0) 70%),"
+                "radial-gradient(70% 120% at 82% 50%,rgba(91,158,165,.16) 0%,rgba(91,158,165,0) 70%),"
+                "radial-gradient(60% 120% at 50% 50%,rgba(124,147,195,.16) 0%,rgba(124,147,195,0) 75%);"
+            ),
+            css="gp-band",
+        ),
         css="gp-band",
     )
 
 
-def _masthead(brief: Brief, subtitle: str) -> str:
+def _masthead(brief: Brief, subtitle: str, blink_src: str) -> str:
     wordmark = _table(
         _CANVAS,
         _tr(
             _CANVAS,
             _td(
                 _CANVAS,
-                _MASCOT.format(h=46),
+                _mascot_img(blink_src, "the gist mascot", 46),
                 width="56",
                 valign="middle",
                 style="width:56px;vertical-align:middle;padding:0;",
@@ -883,14 +925,14 @@ def _worth(sections: tuple[Section, ...], lead: Story) -> str:
     )
 
 
-def _footer(brief: Brief) -> str:
+def _footer(brief: Brief, wave_src: str) -> str:
     row = _table(
         _CANVAS,
         _tr(
             _CANVAS,
             _td(
                 _CANVAS,
-                _MASCOT.format(h=32),
+                _mascot_img(wave_src, "the gist mascot waving", 32),
                 width="42",
                 valign="middle",
                 style="width:42px;vertical-align:middle;padding:0;",
@@ -924,7 +966,13 @@ def _footer(brief: Brief) -> str:
     )
 
 
-def render_email(brief: Brief, *, subtitle: str = DEFAULT_SUBTITLE) -> str:
+def render_email(
+    brief: Brief,
+    *,
+    subtitle: str = DEFAULT_SUBTITLE,
+    blink_src: str = BLINK_SRC,
+    wave_src: str = WAVE_SRC,
+) -> str:
     """Single-column Direction B brief. Inline colors carry the light design."""
 
     demo = brief.public_demo
@@ -944,7 +992,7 @@ def render_email(brief: Brief, *, subtitle: str = DEFAULT_SUBTITLE) -> str:
     if longer:
         present.append("read")
     blocks = [
-        _masthead(brief, subtitle),
+        _masthead(brief, subtitle, blink_src),
         _band(present),
         _spacer(18),
     ]
@@ -962,7 +1010,7 @@ def render_email(brief: Brief, *, subtitle: str = DEFAULT_SUBTITLE) -> str:
         if index:
             blocks.append(_spacer(18))
         blocks.append(block)
-    blocks.append(_footer(brief))
+    blocks.append(_footer(brief, wave_src))
     preheader = escape(takeaways[0][0]) if takeaways else escape(brief.lead_story.title)
     page = _table(_CANVAS, "".join(blocks), css="gp-page", width="100%")
     return (
