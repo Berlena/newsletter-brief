@@ -133,7 +133,7 @@ class RunTests(unittest.TestCase):
         self.assertFalse(responses.request["store"])
         self.assertIn("brief.html", stdout.getvalue())
 
-    def test_invented_link_writes_nothing(self) -> None:
+    def test_an_invented_event_link_is_left_out_and_the_brief_is_written(self) -> None:
         payload = sample_edition()
         payload["events"][0]["source_url"] = "https://invented.example/no-such-letter"  # type: ignore[index]
         responses = FakeResponses(json.dumps(payload))
@@ -155,10 +155,10 @@ class RunTests(unittest.TestCase):
                 result = main(
                     ["run", "--config", str(config_path), "--eml-dir", str(mail), "--no-send"]
                 )
-            self.assertEqual(2, result)
-            self.assertFalse((root / "brief.html").exists())
-        self.assertIn("absent from the input feed", stderr.getvalue())
-        self.assertIn("https://invented.example/no-such-letter", stderr.getvalue())
+            self.assertEqual(0, result)
+            html = (root / "brief.html").read_text(encoding="utf-8")
+        self.assertNotIn("https://invented.example/no-such-letter", html)
+        self.assertIn("Library budget vote", html)
         self.assertNotIn(API_KEY, stderr.getvalue())
 
     def test_no_mail_does_not_call_the_model(self) -> None:
