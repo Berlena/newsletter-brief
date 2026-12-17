@@ -14,6 +14,8 @@ docs/screenshot.png
 newsletter_brief/__init__.py
 newsletter_brief/__main__.py
 newsletter_brief/articles.py
+newsletter_brief/assets/gist-mascot-blink.gif
+newsletter_brief/assets/gist-mascot-waving.gif
 newsletter_brief/cli.py
 newsletter_brief/config.py
 newsletter_brief/context_lookup.py

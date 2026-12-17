@@ -1,101 +1,194 @@
-"""Email-safe brief. Tables and inline CSS, with a compact markets fallback.
+"""Direction B email. One column of soft cards, forced to stay light.
 
-Apple Mail honors details/summary, so the figures line opens the full grid.
-Gmail removes details and summary. The line that would have been the control
-is hidden inline, and a normal one-line summary stays visible. Nothing looks
-like a toggle that does not work.
+Apple Mail and Outlook invert a message that opts into dark mode. This
+template asks for light only, paints every table cell, and restates the
+light colors under prefers-color-scheme: dark so the 390px layout does not
+flip. The browser page keeps its own layout.
 """
 
 from __future__ import annotations
 
+from datetime import date
 from html import escape
-from urllib.parse import urlsplit
+from pathlib import Path
 
 from newsletter_brief.model_mania import ARTIFICIAL_ANALYSIS_URL, LMARENA_URL
-from newsletter_brief.models import Brief, Figure, ModelRelease, Story
+from newsletter_brief.models import Brief, Figure, LumaEvent, ModelRelease, PulseItem, Section, Story
 from newsletter_brief.presentation import (
-    DARK,
     DEFAULT_SUBTITLE,
-    FACTS_PILL,
-    HEADER_BAR,
-    LIGHT,
-    MARKETS_PILL,
-    MODELS_PILL,
-    NUMBER_BG,
-    NUMBER_FG,
-    STORY_PILL,
     card_copy,
     dedupe_sentences,
     emphasize,
-    figures_line,
-    pill_colors,
-    section_anchor,
+    market_source_line,
+    repeats_stated_fact,
 )
-from newsletter_brief.renderer import _EXAMPLE_FIGURES
+from newsletter_brief.renderer import _EXAMPLE_FIGURES, _edition_kind, _theme_for
+from newsletter_brief.synthesis import show_through_line
 
-# Lena Air first. Mail clients that cannot load it use the faces after it.
 _FONT = "'Lena Air',Arial,Helvetica,sans-serif"
-_PAPER = LIGHT["paper"]
-_INK = LIGHT["ink"]
-_MUTED = LIGHT["muted"]
-_WINE = LIGHT["wine"]
-_CLAY = LIGHT["clay"]
-_LINE = LIGHT["line"]
-_WARM = LIGHT["warm"]
+_MONO = "ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace"
+
+_CANVAS = "#f7f8fa"
+_CARD = "#ffffff"
+_INK = "#232730"
+_INK2 = "#555c6b"
+_INK3 = "#6f7685"
+_LINE = "#eaecef"
+_HAIR = "#f0f1f4"
+_BAND = "#eef2fa"
+_PERI = "#7c93c3"
+_SOFT = "#eef2fa"
+
+# Soft fills and accents from the page palette. Tag text stays ink.
+_TOPIC = {
+    "ai": ("AI", "#f3f0fa", "#9b8ec7"),
+    "tech": ("Tech", "#f3f0fa", "#9b8ec7"),
+    "fin": ("Fintech", "#edf6f1", "#6ea68e"),
+    "vc": ("VC", "#fbf3ec", "#d49a6a"),
+    "mkt": ("Markets", "#ddeaf0", "#5b9ea5"),
+    "mod": ("Models", "#e3e5f6", "#7781c6"),
+    "pulse": ("Pulse", "#f9e4e0", "#d97a68"),
+    "ber": ("Berlin", "#f7e3e8", "#cd7590"),
+    "big": ("AI", "#eef2fa", "#7c93c3"),
+}
+
+BLINK_CID = "gist-mascot-blink"
+WAVE_CID = "gist-mascot-waving"
+BLINK_SRC = f"cid:{BLINK_CID}"
+WAVE_SRC = f"cid:{WAVE_CID}"
+
+_ASSETS = Path(__file__).resolve().parent / "assets"
+_SHEEN = (
+    "background-image:linear-gradient(180deg,rgba(255,255,255,.55) 0%,rgba(255,255,255,.12) 100%);"
+    "border:1px solid rgba(255,255,255,.85);box-shadow:inset 0 1px 0 rgba(255,255,255,.75);"
+)
+_ICON_SHEEN = (
+    "background-image:linear-gradient(180deg,rgba(255,255,255,.62) 0%,rgba(255,255,255,.22) 46%,rgba(255,255,255,0) 100%);"
+    "border:1px solid rgba(255,255,255,.92);"
+    "box-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 4px 14px rgba(37,50,75,.07);"
+    "box-sizing:border-box;"
+)
+
+
+def mascot_files() -> tuple[tuple[str, Path], tuple[str, Path]]:
+    """CID name and GIF path for the blink and wave mascots."""
+
+    return (
+        (BLINK_CID, _ASSETS / "gist-mascot-blink.gif"),
+        (WAVE_CID, _ASSETS / "gist-mascot-waving.gif"),
+    )
+
 
 _HEAD_CSS = f"""
-body, table, td, a, p, li, h1, h2, h3 {{ -webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%; }}
+@font-face {{ font-family: 'Lena Air'; src: url('https://lenaschaefer.me/fonts/LenaAirStudy-Regular.ttf') format('truetype'); font-weight: 400; }}
+@font-face {{ font-family: 'Lena Air'; src: url('https://lenaschaefer.me/fonts/LenaAirStudy-Medium.ttf') format('truetype'); font-weight: 500; }}
+@font-face {{ font-family: 'Lena Air'; src: url('https://lenaschaefer.me/fonts/LenaAirStudy-Semibold.ttf') format('truetype'); font-weight: 600; }}
+:root {{ color-scheme: light only; supported-color-schemes: light; }}
+body, table, td, a, p {{ -webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%; text-size-adjust: 100%; }}
+body {{ margin: 0; padding: 0; background: {_CANVAS}; color: {_INK}; }}
 table, td {{ mso-table-lspace: 0pt; mso-table-rspace: 0pt; }}
-body {{ margin: 0; padding: 0; background: {_PAPER}; }}
-a {{ color: {_CLAY}; }}
-details > summary {{ cursor: pointer; }}
-details.markets-details > summary .sum-label {{ display: inline !important; }}
-details.markets-details + .markets-compact {{ display: none !important; }}
-details.markets-details[open] .markets-full {{
-  display: block !important;
-  max-height: none !important;
-  overflow: visible !important;
-}}
-@media only screen and (max-width: 620px) {{
-  .wrapper {{ width: 100% !important; }}
-  .pad {{ padding-left: 20px !important; padding-right: 20px !important; }}
-}}
+img, svg {{ border: 0; }}
+[data-ogsc] body, [data-ogsb] body, body[data-ogsb], body[data-ogsc] {{ background-color: {_CANVAS} !important; color: {_INK} !important; }}
+[data-ogsb] .gp-page, [data-ogsc] .gp-page {{ background-color: {_CANVAS} !important; }}
+[data-ogsb] .gp-card, [data-ogsc] .gp-card {{ background-color: {_CARD} !important; }}
+[data-ogsb] .gp-band, [data-ogsc] .gp-band {{ background-color: {_CANVAS} !important; }}
+[data-ogsb] .gp-glass, [data-ogsc] .gp-glass {{ background-color: {_BAND} !important; }}
+[data-ogsb] .gp-soft, [data-ogsc] .gp-soft {{ background-color: {_SOFT} !important; }}
+[data-ogsc] .gp-ink, [data-ogsc] h1, [data-ogsc] p.gp-ink, [data-ogsc] .gp-ink span {{ color: {_INK} !important; }}
+u + .body {{ background-color: {_CANVAS} !important; color: {_INK} !important; }}
 @media (prefers-color-scheme: dark) {{
-  body, .paper {{ background: {DARK["paper"]} !important; }}
-  .ink, .ink p, .ink td, .ink h1, .ink h2, .ink h3, .ink li {{ color: {DARK["ink"]} !important; }}
-  .wine, p.wine, span.wine, h1.wine, h3.wine {{ color: {DARK["wine"]} !important; }}
-  .muted {{ color: {DARK["muted"]} !important; }}
-  .label {{ color: {DARK["clay"]} !important; }}
-  a.link, a.link:link, a.link:visited {{ color: {DARK["clay"]} !important; }}
-  .num {{ background: {NUMBER_BG} !important; color: {NUMBER_FG} !important; }}
-  .tint {{ background: {DARK["remember-bg"]} !important; color: {DARK["ink"]} !important; }}
+  :root, html, body {{ color-scheme: light only !important; background-color: {_CANVAS} !important; color: {_INK} !important; }}
+  .gp-page {{ background-color: {_CANVAS} !important; color: {_INK} !important; }}
+  .gp-card {{ background-color: {_CARD} !important; color: {_INK} !important; }}
+  .gp-band {{ background-color: {_CANVAS} !important; }}
+  .gp-glass {{ background-color: {_BAND} !important; }}
+  .gp-soft {{ background-color: {_SOFT} !important; }}
 }}
 """
 
+_ICON = {
+    "seconds": (
+        "#eef2fa",
+        "#7c93c3",
+        '<path d="M4 6.5h2M4 12h2M4 17.5h2"></path><path d="M10 6.5h10M10 12h10M10 17.5h7"></path>',
+    ),
+    "story": (
+        "#eef2fa",
+        "#7c93c3",
+        '<circle cx="12" cy="12" r="8"></circle><circle cx="12" cy="12" r="3.2"></circle>'
+        '<path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22"></path>',
+    ),
+    "hits": (
+        "#f9e4e0",
+        "#d97a68",
+        '<path d="M12 3.5c.6 3.2-.9 4.6-2.4 6.2C8 11.4 6.5 13 6.5 15.6a5.5 5.5 0 0 0 11 0c0-2-.9-3.4-2-4.6'
+        '-.3 1.2-1 2-2 2.4.6-3.4-.2-6.8-1.5-9.9z"></path>',
+    ),
+    "numbers": (
+        "#ddeaf0",
+        "#5b9ea5",
+        '<path d="M3 16.5l4.5-5 3.5 3 4-6 2.5 2.5L21 6"></path><path d="M17.5 6H21v3.5"></path>',
+    ),
+    "read": (
+        "#fbf3ec",
+        "#d49a6a",
+        '<path d="M12 3c3.2 2.2 4.8 5.4 4.8 9.2L14.6 15H9.4l-2.2-2.8C7.2 8.4 8.8 5.2 12 3z"></path>'
+        '<circle cx="12" cy="9.5" r="1.6"></circle>'
+        '<path d="M9.4 15l-2 3.5 3-1M14.6 15l2 3.5-3-1M12 17.5V21"></path>',
+    ),
+}
 
-def _date_label(brief: Brief) -> str:
-    day = brief.edition_date
-    return f"{day:%A} {day.day} {day:%B %Y}"
+_CHIPS = (
+    ("seconds", "30 seconds", "#7c93c3"),
+    ("story", "Big story", "#7c93c3"),
+    ("hits", "Quick hits", "#d97a68"),
+    ("numbers", "Numbers", "#5b9ea5"),
+    ("read", "Worth a read", "#d49a6a"),
+)
 
 
-def _number(index: int) -> str:
-    """Sage circle. The dark-mode class sits on the circle, not the cell."""
-
+def _paint(bg: str) -> str:
     return (
-        f'<td width="32" valign="top" style="width:32px;padding:0 8px 14px 0;">'
-        f'<div class="num" style="width:26px;height:26px;border-radius:13px;background:{NUMBER_BG};'
-        f"color:{NUMBER_FG};font-family:{_FONT};font-size:14px;font-weight:600;line-height:26px;"
-        f'text-align:center;">{index}</div></td>'
+        f'bgcolor="{bg}" style="background:{bg};background-color:{bg};'
+        f"background-image:linear-gradient({bg},{bg});"
     )
 
 
-def _pill(label: str, href: str, background: str, foreground: str) -> str:
+def _table(bg: str, inner: str, *, extra: str = "", width: str = "100%", css: str = "") -> str:
+    klass = f' class="{css}"' if css else ""
+    width_style = "width:100%;" if width == "100%" else f"width:{width};max-width:{width};"
     return (
-        f'<a href="#{href}" style="display:inline-block;margin:0 6px 6px 0;padding:6px 10px;'
-        f"border-radius:999px;background:{background};color:{foreground};"
-        f"font-family:{_FONT};font-size:13px;font-weight:600;line-height:1.3;"
-        f'text-decoration:none;">{escape(label)}</a>'
+        f'<table{klass} role="presentation" width="{width}" cellpadding="0" cellspacing="0" border="0" '
+        f'{_paint(bg)}border-collapse:collapse;{width_style}{extra}">'
+        f"{inner}</table>"
     )
+
+
+def _tr(bg: str, inner: str, *, css: str = "") -> str:
+    klass = f' class="{css}"' if css else ""
+    return f'<tr{klass} bgcolor="{bg}" style="background-color:{bg};">{inner}</tr>'
+
+
+def _td(
+    bg: str,
+    inner: str,
+    *,
+    style: str = "",
+    align: str = "",
+    width: str = "",
+    valign: str = "",
+    css: str = "",
+) -> str:
+    attrs = [f'bgcolor="{bg}"', f'style="background-color:{bg};background:{bg};border:0;{style}"']
+    if align:
+        attrs.append(f'align="{align}"')
+    if width:
+        attrs.append(f'width="{width}"')
+    if valign:
+        attrs.append(f'valign="{valign}"')
+    if css:
+        attrs.append(f'class="{css}"')
+    return f"<td {' '.join(attrs)}>{inner}</td>"
 
 
 def _gap(height: int) -> str:
@@ -104,375 +197,838 @@ def _gap(height: int) -> str:
     )
 
 
-def _plain_line(text: str, *duplicates: str) -> str:
-    shown = emphasize(text, email=True)
-    if not shown:
+def _p(text: str, style: str) -> str:
+    return f'<p class="gp-ink" style="font-family:{_FONT};margin:0;padding:0;{style}">{text}</p>'
+
+
+def _fresh(text: str, *earlier: str) -> str:
+    cleaned = " ".join(text.split())
+    if not cleaned:
         return ""
-    if any(shown == emphasize(other, email=True) for other in duplicates):
+    prior = tuple(part for part in earlier if part and part.strip())
+    if prior and repeats_stated_fact(cleaned, *prior):
         return ""
-    return (
-        f'<p style="margin:10px 0 8px 0;font-family:{_FONT};font-size:17px;line-height:1.55;color:{_INK};">'
-        f"{shown}</p>"
+    return cleaned
+
+
+def _norm_url(url: str) -> str:
+    return url.strip().rstrip("/").casefold()
+
+
+def _distinct_stories(brief: Brief) -> list[Story]:
+    found: list[Story] = []
+    seen: set[str] = set()
+    stories = (brief.lead_story,) + tuple(
+        story for section in brief.sections for story in section.stories
     )
+    for story in stories:
+        key = _norm_url(story.source_url) or " ".join(story.title.casefold().split())
+        if not key or key in seen:
+            continue
+        seen.add(key)
+        found.append(story)
+    return found
 
 
-def _context(text: str, source: str) -> str:
-    if not text:
-        return ""
-    link = ""
-    if source:
-        url = escape(source, quote=True)
-        host = escape(urlsplit(source).hostname or "source")
-        link = (
-            f' <a class="link" href="{url}" style="color:{_CLAY};text-decoration:underline;">{host}</a>'
-        )
-    return (
-        '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">'
-        "<tr><td class=\"tint\" style=\"padding:10px 12px;background:"
-        f"{_WARM};font-family:{_FONT};font-size:14px;line-height:1.45;color:{_INK};\">"
-        f"{emphasize(text, email=True)}{link}"
-        "</td></tr></table>"
-    )
+def _takeaways(brief: Brief) -> list[tuple[str, str, Story]]:
+    """One 30-second item per distinct story. No fixed count."""
 
-
-def _reactions(text: str) -> str:
-    if not text:
-        return ""
-    return (
-        f'<p style="margin:8px 0 0 0;font-family:{_FONT};font-size:16px;line-height:1.5;color:{_INK};">'
-        f"{emphasize(text, email=True)}</p>"
-    )
-
-
-def _source(story: Story) -> str:
-    if not story.source_url:
-        return ""
-    url = escape(story.source_url, quote=True)
-    label = escape(story.source_label) or "Source"
-    return (
-        f'<p style="margin:8px 0 0 0;font-family:{_FONT};font-size:16px;line-height:1.5;">'
-        f'<a class="link" href="{url}" style="color:{_CLAY};text-decoration:underline;">{label}</a></p>'
-    )
-
-
-def _summary_line(text: str) -> str:
-    if not text:
-        return ""
-    return (
-        f'<p style="margin:0 0 10px 0;font-family:{_FONT};font-size:17px;line-height:1.55;color:{_INK};">'
-        f"{emphasize(text, email=True)}</p>"
-    )
-
-
-def _story(story: Story, *, rule: bool) -> str:
-    copy = card_copy(story)
-    border = (
-        f'<div style="height:8px;line-height:8px;font-size:1px;border-bottom:1px solid {_LINE};">&nbsp;</div>'
-        f"{_gap(18)}"
-        if rule
-        else ""
-    )
-    return (
-        f"{border}"
-        f'<h3 class="wine" style="margin:0 0 10px 0;font-family:{_FONT};font-size:20px;'
-        f"line-height:1.35;font-weight:400;letter-spacing:-0.045em;color:{_WINE};\">"
-        f"{emphasize(story.title, email=True)}</h3>"
-        f"{_summary_line(copy.summary)}"
-        f"{_context(copy.context, story.context_source)}"
-        f"{_plain_line(copy.why_it_matters, copy.summary)}"
-        f"{_plain_line(copy.key_fact, copy.summary, copy.why_it_matters)}"
-        f"{_reactions(copy.reactions)}{_source(story)}"
-    )
-
-
-def _heading(anchor: str, label: str, background: str, foreground: str) -> str:
-    return (
-        f'<p id="{anchor}" style="margin:0 0 14px 0;font-family:{_FONT};font-size:13px;line-height:1.4;">'
-        f'<span style="display:inline-block;padding:4px 10px;border-radius:999px;'
-        f"background:{background};color:{foreground};font-weight:600;\">{escape(label)}</span></p>"
-    )
-
-
-def _markets(figures: tuple[Figure, ...], note: str) -> str:
-    if not figures:
-        return ""
-    line = f"Markets · {figures_line(figures)}"
-    cells = []
-    for figure in figures:
-        when = escape(figure.as_of) if figure.as_of else "not fetched"
-        if figure.source_url:
-            source = (
-                f'<a class="link" href="{escape(figure.source_url, quote=True)}" '
-                f'style="color:{_CLAY};text-decoration:underline;">{escape(figure.source_name)}</a>'
-            )
+    sources = _distinct_stories(brief)
+    if not sources:
+        return []
+    lines = [" ".join(line.split()) for line in brief.top_lines if line.strip()]
+    items: list[tuple[str, str, Story]] = []
+    for index, story in enumerate(sources):
+        copy = card_copy(story)
+        if lines:
+            if index >= len(lines):
+                break
+            headline = lines[index]
+        elif _norm_url(story.source_url) == _norm_url(brief.lead_story.source_url) and story.source_url:
+            continue
         else:
-            source = escape(figure.source_name)
-        cells.append(
-            "<td width=\"50%\" valign=\"top\" style=\"width:50%;padding:0 6px 8px 0;"
-            f"font-family:{_FONT};\">"
-            f'<p class="muted" style="margin:0;font-size:12px;font-weight:600;color:{_MUTED};">'
-            f"{escape(figure.label)}</p>"
-            f'<p class="wine" style="margin:2px 0;font-size:22px;line-height:1.15;font-weight:600;'
-            f'color:{_WINE};">{escape(figure.value)}</p>'
-            f'<p class="muted" style="margin:0;font-size:12px;line-height:1.35;color:{_MUTED};">'
-            f"{source} · {when}</p></td>"
-        )
-    rows = []
-    for index in range(0, len(cells), 2):
-        pair = "".join(cells[index : index + 2])
-        rows.append(f"<tr>{pair}</tr>")
-    background, foreground = MARKETS_PILL
-    note_html = ""
-    if note.strip():
-        note_html = (
-            f'<p class="muted" style="margin:0 0 10px 0;font-family:{_FONT};font-size:14px;'
-            f'line-height:1.45;color:{_MUTED};">{escape(note.strip())}</p>'
-        )
-    grid = (
-        f"{note_html}"
-        '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">'
-        f"{''.join(rows)}</table>"
+            headline = story.title
+        blocked = [headline]
+        if story.source_url and _norm_url(story.source_url) == _norm_url(brief.lead_story.source_url):
+            lead_copy = card_copy(brief.lead_story)
+            blocked.extend(
+                [lead_copy.summary, lead_copy.why_it_matters, brief.why_this_matters, brief.opening_note]
+            )
+        short = ""
+        for candidate in (copy.summary, copy.why_it_matters, copy.key_fact):
+            short = _fresh(candidate, *blocked)
+            if short:
+                break
+        items.append((headline, short, story))
+    return items
+
+
+def _long_read(name: str) -> bool:
+    key = " ".join(name.casefold().split())
+    return key in {"read longer", "worth a read", "worth reading"}
+
+
+def _same_card(left: Story, right: Story) -> bool:
+    if " ".join(left.title.casefold().split()) != " ".join(right.title.casefold().split()):
+        return False
+    left_url = _norm_url(left.source_url)
+    right_url = _norm_url(right.source_url)
+    return bool(left_url) and left_url == right_url
+
+
+_KNOWN_TOPIC = {
+    "ai": "AI",
+    "tech": "Tech",
+    "tech & saas": "Tech",
+    "fintech": "Fintech",
+    "finance": "Fintech",
+    "markets": "Markets",
+    "markets & big tech": "Markets",
+    "models": "Models",
+    "model mania": "Models",
+    "politics": "Pulse",
+    "weekend": "Berlin",
+    "berlin": "Berlin",
+    "pulse": "Pulse",
+    "hn & reddit pulse": "Pulse",
+}
+
+
+def _topic(name: str, index: int) -> tuple[str, str, str]:
+    theme = _theme_for(name, index)
+    folded = " ".join(name.casefold().split())
+    label = _KNOWN_TOPIC.get(folded, name)
+    key = "tech" if label == "Tech" else theme
+    _known, background, accent = _TOPIC.get(key, _TOPIC["ai"])
+    return label, background, accent
+
+
+def _chip(label: str, background: str) -> str:
+    return (
+        f'<span style="display:inline-block;background:{background};background-color:{background};'
+        f"{_SHEEN}color:{_INK};font-family:{_MONO};font-size:10px;font-weight:400;"
+        f"letter-spacing:.06em;text-transform:uppercase;border-radius:6px;padding:2px 6px;"
+        f'line-height:1.4;white-space:nowrap;vertical-align:middle;">{escape(label)}</span>'
+    )
+
+
+def _mascot_img(src: str, alt: str, size: int) -> str:
+    return (
+        f'<img alt="{escape(alt)}" height="{size}" width="{size}" src="{escape(src, quote=True)}" '
+        f'style="display:block;width:{size}px;height:{size}px;border:0;">'
+    )
+
+
+def _icon(kind: str) -> str:
+    background, accent, paths = _ICON[kind]
+    svg = (
+        '<svg aria-hidden="true" fill="none" height="16" stroke="currentColor" '
+        'stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" '
+        f'style="display:inline-block;vertical-align:middle;width:16px;height:16px;color:{accent};" '
+        f'viewBox="0 0 24 24" width="16">{paths}</svg>'
     )
     return (
-        f"{_gap(28)}"
-        f"{_heading('figures', 'Markets', background, foreground)}"
-        '<details class="markets-details">'
-        "<summary>"
-        f'<span class="sum-label wine" style="display:none;font-family:{_FONT};font-size:16px;'
-        f"line-height:1.5;font-weight:600;color:{_WINE};\">{line}</span>"
-        "</summary>"
-        f'<div class="markets-full" style="display:none;max-height:0;overflow:hidden;">{grid}</div>'
-        "</details>"
-        f'<p class="markets-compact wine" style="margin:0;font-family:{_FONT};font-size:16px;'
-        f'line-height:1.5;font-weight:600;color:{_WINE};">{line}</p>'
+        f'<span style="display:inline-block;width:30px;height:30px;border-radius:9px;'
+        f"background:{background};background-color:{background};{_ICON_SHEEN}"
+        f'text-align:center;line-height:28px;vertical-align:middle;">{svg}</span>'
     )
 
 
-def _model_meta(release: ModelRelease) -> str:
-    parts: list[str] = [release.maker]
-    if release.context_length:
-        parts.append(f"{release.context_length:,} tokens")
-    if release.open_weights and not release.input_per_million:
-        parts.append("Open weights")
-    if release.input_per_million:
-        parts.append(f"{release.input_per_million} in")
-    if release.output_per_million:
-        parts.append(f"{release.output_per_million} out")
-    return " · ".join(parts)
+def _card_head(kind: str, title: str, tag: str = "", tag_bg: str = "") -> str:
+    tag_cell = ""
+    if tag:
+        tag_cell = _td(
+            _CARD,
+            _chip(tag, tag_bg or _SOFT),
+            align="right",
+            valign="middle",
+            style="vertical-align:middle;text-align:right;padding:0 0 0 8px;",
+        )
+    row = _tr(
+        _CARD,
+        _td(
+            _CARD,
+            _icon(kind),
+            width="30",
+            valign="middle",
+            style="width:30px;vertical-align:middle;padding:0 8px 0 0;",
+        )
+        + _td(
+            _CARD,
+            f'<span id="{kind}" style="font-family:{_FONT};font-size:20px;line-height:1.2;'
+            f"font-weight:500;letter-spacing:-.02em;color:{_INK};white-space:nowrap;\">"
+            f"{escape(title)}</span>",
+            valign="middle",
+            style="vertical-align:middle;padding:0;white-space:nowrap;",
+        )
+        + tag_cell,
+    )
+    return (
+        '<div style="padding:16px 0 14px;">'
+        + _table(_CARD, row)
+        + "</div>"
+    )
 
 
-def _models(releases: tuple[ModelRelease, ...]) -> str:
-    if not releases:
+def _link(url: str, label: str, *, ink: bool, size: str, weight: str) -> str:
+    shown = escape(label)
+    if not url:
+        return (
+            f'<span style="font-family:{_FONT};font-size:{size};line-height:1.35;font-weight:{weight};'
+            f'letter-spacing:-.01em;color:{_INK};">{shown}</span>'
+        )
+    decoration = "none" if not ink else f"underline;text-decoration-color:{_PERI}80;text-underline-offset:3px"
+    color = _INK
+    return (
+        f'<a href="{escape(url, quote=True)}" style="font-family:{_FONT};font-size:{size};'
+        f"line-height:1.35;font-weight:{weight};letter-spacing:-.01em;color:{color};"
+        f'text-decoration:{decoration};">{shown}</a>'
+    )
+
+
+def _via(label: str) -> str:
+    if not label:
         return ""
-    rows = []
-    for index, release in enumerate(releases, start=1):
-        note = ""
-        note_text = dedupe_sentences(release.note)
-        if note_text and release.note_source:
-            url = escape(release.note_source, quote=True)
-            host = escape(urlsplit(release.note_source).hostname or "source")
-            note = (
-                '<tr><td class="tint" style="padding:8px 10px;background:'
-                f"{_WARM};font-family:{_FONT};font-size:14px;line-height:1.45;color:{_INK};\">"
-                f"{emphasize(note_text, email=True)} "
-                f'<a class="link" href="{url}" style="color:{_CLAY};text-decoration:underline;">{host}</a>'
-                "</td></tr>"
-            )
-        rows.append(
-            "<tr>"
-            f"{_number(index)}"
-            f'<td valign="top" style="padding:0 0 14px 0;font-family:{_FONT};color:{_INK};">'
-            f'<p class="wine" style="margin:0;font-size:18px;line-height:1.35;font-weight:600;color:{_WINE};">'
-            f"{escape(release.name)}</p>"
-            f'<p class="muted" style="margin:2px 0 0 0;font-size:14px;line-height:1.45;color:{_MUTED};">'
-            f"{escape(_model_meta(release))}</p>"
-            + (
-                '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">'
-                f"{note}</table>"
-                if note
-                else ""
-            )
-            + "</td></tr>"
-        )
-    background, foreground = MODELS_PILL
     return (
-        f"{_gap(28)}"
-        f"{_heading('models', 'Model Mania', background, foreground)}"
-        '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">'
-        f"{''.join(rows)}</table>"
-        f'<p class="muted" style="margin:4px 0 0 0;font-family:{_FONT};font-size:14px;line-height:1.5;color:{_MUTED};">'
-        "Compare them on "
-        f'<a class="link" href="{escape(LMARENA_URL, quote=True)}" style="color:{_CLAY};text-decoration:underline;">LMArena</a>'
-        " and "
-        f'<a class="link" href="{escape(ARTIFICIAL_ANALYSIS_URL, quote=True)}" style="color:{_CLAY};text-decoration:underline;">Artificial Analysis</a>.'
-        "</p>"
+        f'{_gap(6)}<span style="display:inline-block;background:{_SOFT};color:{_INK2};'
+        f"font-family:{_MONO};font-size:10.5px;letter-spacing:.03em;border-radius:6px;"
+        f'padding:2px 6px;line-height:1.4;white-space:nowrap;">via {escape(label)}</span>'
     )
 
 
-def _email_extras(brief: Brief) -> str:
-    """Pulse threads and Luma tickets. Macro calendar dates are not listed here."""
+def _meta(text: str) -> str:
+    if not text:
+        return ""
+    return _p(
+        escape(text),
+        f"font-family:{_MONO};font-size:11.5px;line-height:1.5;color:{_INK3};",
+    )
 
-    parts: list[str] = []
-    if brief.pulse:
-        rows = []
-        for item in brief.pulse:
-            rows.append(
-                f'<p style="margin:0 0 8px 0;font-family:{_FONT};font-size:16px;line-height:1.45;">'
-                f'<a class="link" href="{escape(item.url, quote=True)}" '
-                f'style="color:{_CLAY};text-decoration:underline;">{escape(item.title)}</a>'
-                f' · {escape(item.source)}</p>'
-            )
-        parts.append(
-            f"{_gap(28)}{_heading('pulse', 'HN & Reddit pulse', *pill_colors(0))}{''.join(rows)}"
+
+def _date_label(day: date) -> str:
+    return f"{day:%A}, {day.day} {day:%B}"
+
+
+def _pad_card(frame: str) -> str:
+    return _tr(
+        _CANVAS,
+        _td(
+            _CANVAS,
+            _table(
+                _CANVAS,
+                _tr(_CANVAS, _td(_CANVAS, frame, align="center", style="padding:0;")),
+                width="100%",
+                extra="max-width:560px;",
+            ),
+            align="center",
+            style="padding:0 12px;",
+        ),
+        css="gp-page",
+    )
+
+
+def _spacer(height: int, side: str = "20px") -> str:
+    return _tr(
+        _CANVAS,
+        _td(
+            _CANVAS,
+            _table(
+                _CANVAS,
+                _tr(_CANVAS, _td(_CANVAS, _gap(height), style="padding:0;")),
+                width="100%",
+                extra="max-width:560px;",
+            ),
+            align="center",
+            style=f"padding:0 {side};",
+        ),
+        css="gp-page",
+    )
+
+
+def _band(present: list[str]) -> str:
+    chips = []
+    first = True
+    for key, label, dot in _CHIPS:
+        if key not in present:
+            continue
+        weight = "500" if first else "400"
+        color = _INK if first else _INK2
+        fill = f"background:{_CARD};" if first else ""
+        chips.append(
+            f'<span style="display:inline-block;white-space:nowrap;font-family:{_FONT};'
+            f"font-size:11px;color:{color};font-weight:{weight};padding:5px 4px;border-radius:999px;"
+            f'{fill}">'
+            f'<span style="display:inline-block;width:5px;height:5px;border-radius:50%;'
+            f'background:{dot};margin:0 3px 1px 0;vertical-align:middle;"></span>'
+            f"{escape(label)}</span>"
         )
-    if brief.luma_events:
-        rows = []
-        for event in brief.luma_events:
-            rows.append(
-                f'<p style="margin:0 0 8px 0;font-family:{_FONT};font-size:16px;line-height:1.45;color:{_INK};">'
-                f'<b style="font-weight:500;color:{_WINE};">{event.day} {escape(event.month)}</b> · '
-                f'<a class="link" href="{escape(event.url, quote=True)}" '
-                f'style="color:{_CLAY};text-decoration:underline;">{escape(event.title)}</a>'
-                f"<br>{escape(event.when)} · {escape(event.category)} · RSVP</p>"
+        first = False
+    glass = (
+        f'<div class="gp-glass" style="color-scheme:light only;border-radius:18px;background:{_BAND};'
+        "background-color:rgba(238,242,250,.72);"
+        "background-image:linear-gradient(180deg,rgba(255,255,255,.78) 0%,rgba(255,255,255,.34) 52%,rgba(255,255,255,.5) 100%);"
+        "border:1px solid rgba(255,255,255,.92);"
+        "box-shadow:inset 0 1px 0 rgba(255,255,255,.95),0 10px 30px rgba(37,50,75,.07);"
+        "padding:8px 4px;-webkit-backdrop-filter:blur(14px) saturate(1.15);"
+        f'backdrop-filter:blur(14px) saturate(1.15);">'
+        f'<div style="line-height:1;text-align:center;">{"".join(chips)}</div></div>'
+    )
+    # Solid periwinkle behind the sheen so Gmail and Outlook keep a pill.
+    column = _table(
+        _BAND,
+        _tr(
+            _BAND,
+            _td(
+                _BAND,
+                glass,
+                align="center",
+                style=(
+                    "color-scheme:light only;text-align:center;padding:0;border-radius:18px;"
+                    "background-image:linear-gradient(180deg,rgba(255,255,255,.78) 0%,rgba(255,255,255,.34) 52%,rgba(255,255,255,.5) 100%);"
+                ),
+                css="gp-glass",
+            ),
+        ),
+        css="gp-glass",
+        extra="max-width:560px;border-radius:18px;",
+    )
+    return _tr(
+        _CANVAS,
+        _td(
+            _CANVAS,
+            column,
+            align="center",
+            style=(
+                "color-scheme:light only;padding:6px 12px;text-align:center;"
+                "background-image:radial-gradient(70% 120% at 18% 50%,rgba(155,142,199,.20) 0%,rgba(155,142,199,0) 70%),"
+                "radial-gradient(70% 120% at 82% 50%,rgba(91,158,165,.16) 0%,rgba(91,158,165,0) 70%),"
+                "radial-gradient(60% 120% at 50% 50%,rgba(124,147,195,.16) 0%,rgba(124,147,195,0) 75%);"
+            ),
+            css="gp-band",
+        ),
+        css="gp-band",
+    )
+
+
+def _masthead(brief: Brief, subtitle: str, blink_src: str) -> str:
+    wordmark = _table(
+        _CANVAS,
+        _tr(
+            _CANVAS,
+            _td(
+                _CANVAS,
+                _mascot_img(blink_src, "the gist mascot", 46),
+                width="56",
+                valign="middle",
+                style="width:56px;vertical-align:middle;padding:0;",
             )
-        parts.append(
-            f"{_gap(28)}{_heading('berlin', 'Luma · Berlin', *pill_colors(1))}{''.join(rows)}"
+            + _td(
+                _CANVAS,
+                _p(
+                    escape(brief.title),
+                    f"font-size:42px;line-height:.98;font-weight:500;letter-spacing:-.04em;color:{_INK};"
+                    "white-space:nowrap;",
+                ),
+                valign="middle",
+                style="vertical-align:middle;padding:0;white-space:nowrap;",
+            ),
+        ),
+    )
+    tagline = ""
+    text = " ".join(subtitle.split())
+    if text:
+        tagline = (
+            _gap(10)
+            + f'<p class="tagline muted" style="font-family:{_FONT};margin:0;padding:0 0 0 56px;'
+            f'font-size:15px;line-height:1.45;color:{_INK2};">{escape(text)}</p>'
         )
+    kicker = _p(
+        escape(
+            f"{_date_label(brief.edition_date)} · {_edition_kind(brief.edition_date)} · "
+            f"{brief.read_time_minutes} min read"
+        ),
+        f"font-family:{_MONO};font-size:10px;letter-spacing:.02em;text-transform:uppercase;color:{_INK2};white-space:nowrap;",
+    )
+    block = _gap(30) + kicker + _gap(14) + wordmark + tagline + _gap(20)
+    column = _table(
+        _CANVAS,
+        _tr(_CANVAS, _td(_CANVAS, block, align="left", style=f"font-family:{_FONT};color:{_INK};padding:0;")),
+        width="100%",
+        extra="max-width:560px;",
+    )
+    return _tr(
+        _CANVAS,
+        _td(_CANVAS, column, align="center", style="padding:0 20px;"),
+        css="gp-page",
+    )
+
+
+def _thirty(items: list[tuple[str, str, Story]]) -> str:
+    if not items:
+        return ""
+    chunks: list[str] = [_card_head("seconds", "30 seconds")]
+    for index, (headline, short, story) in enumerate(items):
+        if index:
+            chunks.append(_gap(14) + _rule() + _gap(14))
+        chunks.append(
+            _p(
+                _link(story.source_url, headline, ink=True, size="16px", weight="600"),
+                f"font-size:16px;line-height:1.35;font-weight:600;letter-spacing:-.01em;color:{_INK};",
+            )
+        )
+        if short:
+            chunks.append(_gap(4) + _p(emphasize(short), f"font-size:14.5px;line-height:1.5;color:{_INK2};"))
+        via = _via(story.source_label)
+        if via:
+            chunks.append(via)
+    return _pad_card(_table(_CARD, _tr(_CARD, _td(_CARD, "".join(chunks), style=f"padding:0 18px 16px 18px;font-family:{_FONT};color:{_INK};")), css="gp-card", extra=f"max-width:560px;border:1px solid {_LINE};border-radius:18px;"))
+
+
+def _rule() -> str:
+    return f'<div style="height:0;line-height:0;font-size:0;border-top:1px solid {_HAIR};"></div>'
+
+
+def _big(brief: Brief) -> str:
+    lead = brief.lead_story
+    copy = card_copy(lead)
+    summary = copy.summary
+    why = _fresh(copy.why_it_matters, summary)
+    opening = brief.opening_note if show_through_line(brief) else ""
+    opening = _fresh(opening, summary, why)
+    edition_why = _fresh(brief.why_this_matters, summary, why, opening)
+    body = summary
+    extra = " ".join(part for part in (opening, edition_why) if part)
+    if extra:
+        body = f"{body} {extra}" if body else extra
+    paragraphs = ""
+    if body:
+        paragraphs = _gap(10) + _p(emphasize(body), f"font-size:15px;line-height:1.6;color:{_INK};")
+    why_box = ""
+    if why:
+        why_box = (
+            _gap(14)
+            + _table(
+                _SOFT,
+                _tr(
+                    _SOFT,
+                    _td(
+                        _SOFT,
+                        _p(
+                            f'<span style="font-weight:600;color:{_PERI};">Why it matters. </span>'
+                            f"{emphasize(why)}",
+                            f"font-size:14px;line-height:1.55;color:{_INK};",
+                        ),
+                        style="border-radius:10px;padding:11px 14px;",
+                        css="gp-soft",
+                    ),
+                    css="gp-soft",
+                ),
+                css="gp-soft",
+            )
+        )
+    quote = ""
+    if copy.context:
+        quote = (
+            _gap(12)
+            + _p(
+                emphasize(copy.context),
+                f"font-size:15px;line-height:1.5;color:{_INK2};border-left:2px solid {_PERI};padding-left:12px;",
+            )
+        )
+    source_bits = [part for part in (lead.source_label, f"{brief.read_time_minutes} min read") if part]
+    source = " · ".join(source_bits)
+    original = ""
+    if lead.source_url:
+        original = (
+            f' · <a href="{escape(lead.source_url, quote=True)}" style="color:{_PERI};'
+            f'text-decoration:underline;text-decoration-color:{_PERI}66;text-underline-offset:3px;">'
+            "Read the original</a>"
+        )
+    source_line = ""
+    if source or original:
+        source_line = _gap(12) + _p(
+            f"{escape(source)}{original}" if source else original.lstrip(" · "),
+            f"font-family:{_MONO};font-size:11.5px;line-height:1.5;color:{_INK3};",
+        )
+    kind = _edition_kind(brief.edition_date)
+    body_html = (
+        _card_head("story", "Big story", kind, _SOFT)
+        + _p(
+            escape(lead.title),
+            f"font-size:21px;line-height:1.25;font-weight:500;letter-spacing:-.02em;color:{_INK};",
+        )
+        + paragraphs
+        + why_box
+        + quote
+        + source_line
+    )
+    return _pad_card(
+        _table(
+            _CARD,
+            _tr(_CARD, _td(_CARD, body_html, style=f"padding:0 18px 16px 18px;font-family:{_FONT};color:{_INK};")),
+            css="gp-card",
+            extra=f"max-width:560px;border:1px solid {_LINE};border-radius:18px;",
+        )
+    )
+
+
+def _hit(tag: str, tag_bg: str, title_html: str, body: str, meta: str, extra_tag: str = "") -> str:
+    tags = _chip(tag, tag_bg)
+    if extra_tag:
+        tags += " &nbsp;" + extra_tag
+    parts = [f'<div style="line-height:1;">{tags}</div>', _gap(7), title_html]
+    if body:
+        parts.append(_gap(6) + _p(emphasize(body), f"font-size:14.5px;line-height:1.6;color:{_INK2};"))
+    if meta:
+        parts.append(_gap(7) + _meta(meta))
     return "".join(parts)
 
 
-def _subtitle(subtitle: str) -> str:
-    text = " ".join(subtitle.split())
-    if not text:
-        return ""
-    return (
-        f'<p class="tagline muted" style="margin:0 0 18px 0;font-family:{_FONT};font-size:16px;'
-        f'line-height:1.4;color:{_MUTED};">{escape(text)}</p>\n'
+def _story_hit(section: str, index: int, story: Story) -> str:
+    label, background, _accent = _topic(section, index)
+    copy = card_copy(story)
+    body = copy.summary
+    why = _fresh(copy.why_it_matters, copy.summary)
+    if why:
+        body = f"{body} {why}" if body else why
+    title = _p(
+        _link(story.source_url, story.title, ink=False, size="17px", weight="500"),
+        f"font-size:17px;line-height:1.34;font-weight:500;letter-spacing:-.02em;color:{_INK};",
+    )
+    return _hit(label, background, title, body, story.source_label)
+
+
+def _model_hit(release: ModelRelease) -> str:
+    label, background, accent = _TOPIC["mod"]
+    kind = "Open weights" if release.open_weights else "API"
+    kind_bg = _TOPIC["fin"][1] if release.open_weights else background
+    take = ""
+    note = dedupe_sentences(release.note) if release.note_source else ""
+    blurb = dedupe_sentences(release.blurb)
+    line = note or blurb
+    if line:
+        take = f'<span style="font-weight:600;color:{accent};">Take. </span>{emphasize(line)}'
+    bits: list[str] = []
+    if release.maker:
+        bits.append(release.maker)
+    if release.context_length:
+        bits.append(f"{release.context_length:,} tokens")
+    price = []
+    if release.input_per_million:
+        price.append(f"{release.input_per_million} in")
+    if release.output_per_million:
+        price.append(f"{release.output_per_million} out")
+    if price:
+        bits.append(" / ".join(price) + " per 1M tokens")
+    title = _p(
+        escape(release.name),
+        f"font-size:15.5px;line-height:1.35;font-weight:500;color:{_INK};",
+    )
+    meta = " · ".join(bits)
+    block = _hit(label, background, title, "", "", _chip(kind, kind_bg))
+    if meta:
+        block += _gap(4) + _meta(meta)
+    if take:
+        block += _gap(5) + _p(take, f"font-size:14.5px;line-height:1.55;color:{_INK2};")
+    return block
+
+
+def _pulse_hit(item: PulseItem) -> str:
+    label, background, _accent = _TOPIC["pulse"]
+    source = "HN" if item.source.casefold() == "hacker news" else item.source
+    bits = [source]
+    if item.points:
+        unit = "point" if item.points == 1 else "points"
+        bits.append(f"{item.points} {unit}")
+    if item.comments:
+        unit = "comment" if item.comments == 1 else "comments"
+        bits.append(f"{item.comments} {unit}")
+    title = _p(
+        _link(item.url, item.title, ink=False, size="15.5px", weight="500"),
+        f"font-size:15.5px;line-height:1.4;font-weight:500;color:{_INK};",
+    )
+    return _hit(label, background, title, "", " · ".join(bits))
+
+
+def _berlin_hit(event: LumaEvent) -> str:
+    label, background, _accent = _TOPIC["ber"]
+    title = _p(
+        _link(event.url, event.title, ink=False, size="17px", weight="500"),
+        f"font-size:17px;line-height:1.34;font-weight:500;letter-spacing:-.02em;color:{_INK};",
+    )
+    detail = " · ".join(part for part in (event.when, event.category) if part)
+    meta = " ".join(part for part in (str(event.day), event.month) if part)
+    return _hit(label, background, title, detail, meta)
+
+
+def _compare_line() -> str:
+    return _p(
+        "Compare them on "
+        f'<a href="{escape(LMARENA_URL, quote=True)}" style="color:{_PERI};text-decoration:none;">LMArena</a>'
+        " and "
+        f'<a href="{escape(ARTIFICIAL_ANALYSIS_URL, quote=True)}" style="color:{_PERI};text-decoration:none;">Artificial Analysis</a>.',
+        f"font-size:13px;line-height:1.5;color:{_INK3};",
     )
 
 
-def render_email(brief: Brief, *, subtitle: str = DEFAULT_SUBTITLE) -> str:
-    """Table layout of the same brief. Inline styles carry the design."""
+def _join_hits(blocks: list[str], *, compare: bool = False) -> str:
+    if not blocks:
+        return ""
+    chunks = [_card_head("hits", "Quick hits")]
+    for index, block in enumerate(blocks):
+        if index:
+            chunks.append(_gap(16) + _rule() + _gap(16))
+        chunks.append(block)
+    if compare:
+        chunks.append(_gap(16) + _compare_line())
+    return _pad_card(
+        _table(
+            _CARD,
+            _tr(_CARD, _td(_CARD, "".join(chunks), style=f"padding:0 18px 16px 18px;font-family:{_FONT};color:{_INK};")),
+            css="gp-card",
+            extra=f"max-width:560px;border:1px solid {_LINE};border-radius:18px;",
+        )
+    )
+
+
+def _quick(brief: Brief, *, demo: bool) -> str:
+    blocks: list[str] = []
+    for index, section in enumerate(brief.sections):
+        if _long_read(section.name):
+            continue
+        for story in section.stories:
+            if _same_card(story, brief.lead_story):
+                continue
+            blocks.append(_story_hit(section.name, index, story))
+    compare = bool(brief.model_releases)
+    for release in brief.model_releases:
+        blocks.append(_model_hit(release))
+    if not demo:
+        for item in brief.pulse:
+            blocks.append(_pulse_hit(item))
+        for event in brief.luma_events:
+            blocks.append(_berlin_hit(event))
+    return _join_hits(blocks, compare=compare)
+
+
+def _figure_bits(figure: Figure) -> tuple[str, str]:
+    if figure.figure_id.startswith("eur-") and "-" in figure.figure_id:
+        return "EUR / " + figure.figure_id.split("-", 1)[1].upper(), "FX"
+    if figure.figure_id == "btc-usd":
+        return "Bitcoin", "Crypto"
+    if figure.figure_id == "eth-usd":
+        return "Ether", "Crypto"
+    return figure.label, ""
+
+
+def _numbers(figures: tuple[Figure, ...], note: str) -> str:
+    if not figures:
+        return ""
+    rows = []
+    for index, figure in enumerate(figures):
+        label, kind = _figure_bits(figure)
+        small = ""
+        if kind:
+            small = (
+                f'<small style="font-family:{_MONO};font-size:10.5px;color:{_INK3};'
+                f'letter-spacing:.04em;margin-left:8px;">{escape(kind)}</small>'
+            )
+        border = f"border-top:1px solid {_HAIR};" if index else ""
+        rows.append(
+            _tr(
+                _CARD,
+                _td(
+                    _CARD,
+                    f'<span style="font-family:{_FONT};font-size:15px;color:{_INK2};">{escape(label)}</span>{small}',
+                    style=f"padding:12px 18px;{border}",
+                )
+                + _td(
+                    _CARD,
+                    escape(figure.value),
+                    align="right",
+                    style=(
+                        f"padding:12px 18px;text-align:right;font-family:{_MONO};font-size:14px;"
+                        f"font-weight:500;color:{_INK};font-variant-numeric:tabular-nums;white-space:nowrap;{border}"
+                    ),
+                ),
+            )
+        )
+    source = market_source_line(figures)
+    bits = [part for part in (note.strip(), source) if part]
+    note_html = ""
+    if bits:
+        note_html = (
+            f'<div style="border-top:1px solid {_HAIR};padding:10px 18px 0;font-family:{_MONO};'
+            f'font-size:11.5px;line-height:1.5;color:{_INK3};">{escape(" ".join(bits))}</div>'
+        )
+    head = (
+        '<div style="padding:16px 18px 12px;">'
+        + _table(
+            _CARD,
+            _tr(
+                _CARD,
+                _td(_CARD, _icon("numbers"), width="30", valign="middle", style="width:30px;vertical-align:middle;padding:0 8px 0 0;")
+                + _td(
+                    _CARD,
+                    f'<span id="numbers" style="font-family:{_FONT};font-size:20px;line-height:1.2;font-weight:500;'
+                    f"letter-spacing:-.02em;color:{_INK};white-space:nowrap;\">Numbers</span>",
+                    valign="middle",
+                    style="vertical-align:middle;padding:0;white-space:nowrap;",
+                )
+                + _td(_CARD, _chip("Figures", "#ddeaf0"), align="right", valign="middle", style="vertical-align:middle;text-align:right;padding:0 0 0 8px;"),
+            ),
+        )
+        + "</div>"
+    )
+    body = head + _table(_CARD, "".join(rows)) + note_html + _gap(14)
+    return _pad_card(
+        _table(
+            _CARD,
+            _tr(_CARD, _td(_CARD, body, style="padding:0;")),
+            css="gp-card",
+            extra=f"max-width:560px;border:1px solid {_LINE};border-radius:18px;",
+        )
+    )
+
+
+def _worth(sections: tuple[Section, ...], lead: Story) -> str:
+    rows: list[str] = []
+    for section in sections:
+        if not _long_read(section.name):
+            continue
+        for story in section.stories:
+            if _same_card(story, lead):
+                continue
+            copy = card_copy(story)
+            rows.append(
+                _p(
+                    _link(story.source_url, story.title, ink=False, size="18px", weight="500"),
+                    f"font-size:18px;line-height:1.32;font-weight:500;letter-spacing:-.02em;color:{_INK};",
+                )
+                + (_gap(6) + _p(emphasize(copy.summary), f"font-size:14.5px;line-height:1.6;color:{_INK2};") if copy.summary else "")
+                + (_gap(7) + _meta(story.source_label) if story.source_label else "")
+            )
+    if not rows:
+        return ""
+    chunks = [_card_head("read", "Worth a read")]
+    for index, row in enumerate(rows):
+        if index:
+            chunks.append(_gap(16) + _rule() + _gap(16))
+        chunks.append(row)
+    return _pad_card(
+        _table(
+            _CARD,
+            _tr(_CARD, _td(_CARD, "".join(chunks), style=f"padding:0 18px 16px 18px;font-family:{_FONT};color:{_INK};")),
+            css="gp-card",
+            extra=f"max-width:560px;border:1px solid {_LINE};border-radius:18px;",
+        )
+    )
+
+
+def _footer(brief: Brief, wave_src: str) -> str:
+    row = _table(
+        _CANVAS,
+        _tr(
+            _CANVAS,
+            _td(
+                _CANVAS,
+                _mascot_img(wave_src, "the gist mascot waving", 32),
+                width="42",
+                valign="middle",
+                style="width:42px;vertical-align:middle;padding:0;",
+            )
+            + _td(
+                _CANVAS,
+                _p(
+                    "That's it for today.",
+                    f"font-size:18px;font-weight:500;letter-spacing:-.02em;color:{_INK};",
+                )
+                + _p(
+                    escape(f"{brief.title} · {_date_label(brief.edition_date)}"),
+                    f"font-family:{_MONO};font-size:11.5px;color:{_INK3};",
+                ),
+                valign="middle",
+                style="vertical-align:middle;padding:0;",
+            ),
+        ),
+    )
+    block = _gap(40) + _rule() + _gap(22) + row + _gap(48)
+    column = _table(
+        _CANVAS,
+        _tr(_CANVAS, _td(_CANVAS, block, align="left", style=f"font-family:{_FONT};color:{_INK};padding:0;")),
+        width="100%",
+        extra="max-width:560px;",
+    )
+    return _tr(
+        _CANVAS,
+        _td(_CANVAS, column, align="center", style="padding:0 20px;"),
+        css="gp-page",
+    )
+
+
+def render_email(
+    brief: Brief,
+    *,
+    subtitle: str = DEFAULT_SUBTITLE,
+    blink_src: str = BLINK_SRC,
+    wave_src: str = WAVE_SRC,
+) -> str:
+    """Single-column Direction B brief. Inline colors carry the light design."""
 
     demo = brief.public_demo
     figures = _EXAMPLE_FIGURES if demo else brief.figures
     figure_note = "Example figures, not a live price." if demo else ""
-    used = {"facts", "story", "models", "figures", "events"}
-    anchors = [
-        section_anchor(section.name, index, used)
-        for index, section in enumerate(brief.sections, start=1)
+    takeaways = _takeaways(brief)
+    hits = _quick(brief, demo=demo)
+    numbers = _numbers(figures, figure_note)
+    longer = _worth(brief.sections, brief.lead_story)
+    present = ["story"]
+    if takeaways:
+        present.append("seconds")
+    if hits:
+        present.append("hits")
+    if numbers:
+        present.append("numbers")
+    if longer:
+        present.append("read")
+    blocks = [
+        _masthead(brief, subtitle, blink_src),
+        _band(present),
+        _spacer(18),
     ]
-    block_count = len(brief.sections) + (1 if figures else 0) + (1 if brief.model_releases else 0)
-    if brief.pulse:
-        block_count += 1
-    if brief.luma_events:
-        block_count += 1
-    fact_word = "fact" if len(brief.top_lines) == 1 else "facts"
-    section_word = "section" if block_count == 1 else "sections"
-    pills = [
-        _pill("Facts", "facts", FACTS_PILL[0], FACTS_PILL[1]),
-        _pill("Story", "story", STORY_PILL[0], STORY_PILL[1]),
-    ]
-    pills.extend(
-        _pill(section.name, anchor, *pill_colors(index))
-        for index, (section, anchor) in enumerate(zip(brief.sections, anchors, strict=True))
-    )
-    if brief.model_releases:
-        pills.append(_pill("Models", "models", MODELS_PILL[0], MODELS_PILL[1]))
-    if figures:
-        pills.append(_pill("Markets", "figures", MARKETS_PILL[0], MARKETS_PILL[1]))
-    if brief.pulse:
-        pills.append(_pill("Pulse", "pulse", *pill_colors(len(brief.sections))))
-    if brief.luma_events:
-        pills.append(_pill("Berlin", "berlin", *pill_colors(len(brief.sections) + 1)))
-
-    fact_rows = []
-    for index, line in enumerate(brief.top_lines, start=1):
-        fact_rows.append(
-            "<tr>"
-            f"{_number(index)}"
-            f'<td valign="top" style="padding:0 0 14px 0;font-family:{_FONT};font-size:17px;'
-            f'line-height:1.5;color:{_INK};">{emphasize(line, email=True)}</td></tr>'
-        )
-    sections = []
-    for index, (section, anchor) in enumerate(zip(brief.sections, anchors, strict=True)):
-        background, foreground = pill_colors(index)
-        cards = []
-        for card_index, story in enumerate(section.stories):
-            cards.append(_story(story, rule=card_index > 0))
-        sections.append(
-            f"{_gap(28)}{_heading(anchor, section.name, background, foreground)}{''.join(cards)}"
-        )
-    lead = brief.lead_story
-    why = ""
-    if brief.why_this_matters:
-        why = (
-            f"{_gap(8)}"
-            f'<p style="margin:0;font-family:{_FONT};font-size:17px;line-height:1.55;color:{_INK};">'
-            f"{emphasize(brief.why_this_matters, email=True)}</p>"
-        )
-    extras = _email_extras(brief) if not demo else ""
-    preheader = escape(brief.top_lines[0]) if brief.top_lines else escape(brief.title)
-    demo_line = ""
-    if demo:
-        demo_line = (
-            f'<p class="muted" style="margin:0 0 22px 0;font-family:{_FONT};font-size:12px;'
-            f'line-height:1.5;color:{_MUTED};">Public demo · Synthetic inputs. '
-            "Names and figures here are examples.</p>"
-        )
+    ordered = []
+    if takeaways:
+        ordered.append(_thirty(takeaways))
+    ordered.append(_big(brief))
+    if hits:
+        ordered.append(hits)
+    if numbers:
+        ordered.append(numbers)
+    if longer:
+        ordered.append(longer)
+    for index, block in enumerate(ordered):
+        if index:
+            blocks.append(_spacer(18))
+        blocks.append(block)
+    blocks.append(_footer(brief, wave_src))
+    preheader = escape(takeaways[0][0]) if takeaways else escape(brief.lead_story.title)
+    page = _table(_CANVAS, "".join(blocks), css="gp-page", width="100%")
     return (
         "<!doctype html>\n"
-        '<html lang="en">\n'
+        f'<html lang="en" style="color-scheme:light only;background:{_CANVAS};">\n'
         "<head>\n"
         '  <meta charset="utf-8">\n'
         '  <meta name="viewport" content="width=device-width, initial-scale=1">\n'
         '  <meta http-equiv="X-UA-Compatible" content="IE=edge">\n'
-        '  <meta name="color-scheme" content="light dark">\n'
-        '  <meta name="supported-color-schemes" content="light dark">\n'
+        '  <meta name="color-scheme" content="light only">\n'
+        '  <meta name="supported-color-schemes" content="light">\n'
         f"  <title>{escape(brief.title)}</title>\n"
         f"  <style type=\"text/css\">{_HEAD_CSS}</style>\n"
         "</head>\n"
-        f'<body class="paper" style="margin:0;padding:0;background:{_PAPER};">\n'
-        '<div style="display:none;max-height:0;overflow:hidden;mso-hide:all;">'
-        f"{brief.read_time_minutes} min · {preheader}</div>\n"
-        f'<table role="presentation" class="paper" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:{_PAPER};">\n'
-        f"<tr><td height=\"8\" style=\"height:8px;background:{HEADER_BAR};font-size:1px;line-height:8px;\">&nbsp;</td></tr>\n"
-        "<tr><td align=\"center\" style=\"padding:28px 16px 48px 16px;\">\n"
-        f'<table role="presentation" class="wrapper" width="600" cellpadding="0" cellspacing="0" border="0" style="width:600px;max-width:600px;">\n'
-        "<tr><td class=\"pad ink\" style=\"padding:0 28px;"
-        f"font-family:{_FONT};color:{_INK};\">\n"
-        f"{demo_line}"
-        f'<p class="muted" style="margin:0 0 6px 0;font-family:{_FONT};font-size:15px;line-height:1.5;color:{_MUTED};">'
-        f"{escape(_date_label(brief))}</p>\n"
-        f'<h1 class="wine" style="margin:0 0 {8 if subtitle.strip() else 18}px 0;font-family:{_FONT};'
-        f"font-size:32px;line-height:1.12;font-weight:400;letter-spacing:-0.045em;color:{_WINE};\">"
-        f"{escape(brief.title)}</h1>\n"
-        f"{_subtitle(subtitle)}"
-        f'<p style="margin:0 0 12px 0;font-family:{_FONT};font-size:17px;line-height:1.5;color:{_INK};">'
-        f'<b style="font-weight:600;">{brief.read_time_minutes} min</b> · '
-        f"{len(brief.top_lines)} {fact_word} · 1 big story · {block_count} {section_word}</p>\n"
-        f'<p style="margin:0 0 28px 0;">{"".join(pills)}</p>\n'
-        f"{_heading('facts', 'Start here', FACTS_PILL[0], FACTS_PILL[1])}"
-        '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">'
-        f"{''.join(fact_rows)}</table>\n"
-        f"{_gap(20)}"
-        f"{_heading('story', 'The big story', STORY_PILL[0], STORY_PILL[1])}"
-        f"{_story(lead, rule=False)}\n"
-        f'<p class="muted" style="margin:12px 0 0 0;font-family:{_FONT};font-size:15px;line-height:1.5;color:{_MUTED};">'
-        f'<span style="display:block;font-size:12px;font-weight:600;letter-spacing:0.04em;'
-        f'text-transform:uppercase;">Today’s through-line</span>'
-        f"{emphasize(brief.opening_note, email=True)}</p>\n"
-        f"{why}\n"
-        f"{''.join(sections)}\n"
-        f"{_models(brief.model_releases)}\n"
-        f"{_markets(figures, figure_note)}\n"
-        f"{extras}\n"
-        f"{_gap(28)}"
-        f'<p class="wine" style="margin:0 0 8px 0;font-family:{_FONT};font-size:22px;line-height:1.2;'
-        f"font-weight:400;letter-spacing:-0.045em;color:{_WINE};\">That’s it for today.</p>\n"
-        f'<p class="muted" style="margin:0;font-family:{_FONT};font-size:14px;line-height:1.5;color:{_MUTED};">'
-        "The links above are the ones that were in the inputs.</p>\n"
-        "</td></tr></table>\n"
-        "</td></tr></table>\n"
+        f'<body bgcolor="{_CANVAS}" class="body" style="margin:0;padding:0;background:{_CANVAS};'
+        f'background-color:{_CANVAS};color:{_INK};">\n'
+        f'<div style="display:none;max-height:0;overflow:hidden;mso-hide:all;">'
+        f"{brief.read_time_minutes} min read · {preheader}</div>\n"
+        f"{page}\n"
         "</body>\n</html>\n"
     )

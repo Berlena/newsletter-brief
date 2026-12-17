@@ -62,6 +62,32 @@ class MailerTests(unittest.TestCase):
         rendered = fake.message.as_string() if fake.message is not None else ""
         self.assertIn("<p>Hello</p>", rendered)
         self.assertNotIn("mailbox-secret-value", "\n".join(records))
+        self.assertNotIn("Content-ID", rendered)
+
+    def test_mascot_gifs_are_inline_when_the_html_asks_for_them(self) -> None:
+        from newsletter_brief.email_html import BLINK_SRC, WAVE_SRC
+
+        fake = FakeSMTP()
+        html = (
+            f'<img src="{BLINK_SRC}" width="46" height="46" alt="the gist mascot">'
+            f'<img src="{WAVE_SRC}" width="32" height="32" alt="the gist mascot waving">'
+        )
+        send_brief(
+            host="smtp.example",
+            port=587,
+            user="you@example.com",
+            password="mailbox-secret-value",
+            recipient="you@example.com",
+            subject="Your Morning Brief",
+            html=html,
+            client_factory=lambda host, port: fake,
+        )
+        rendered = fake.message.as_string()
+        self.assertIn("Content-ID: <gist-mascot-blink>", rendered)
+        self.assertIn("Content-ID: <gist-mascot-waving>", rendered)
+        self.assertIn("gist-mascot-blink.gif", rendered)
+        self.assertIn("gist-mascot-waving.gif", rendered)
+        self.assertIn(BLINK_SRC, rendered)
 
     def test_bcc_is_set_without_replacing_the_to_address(self) -> None:
         fake = FakeSMTP()

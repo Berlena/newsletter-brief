@@ -43,6 +43,32 @@ _VARIANT_NAME = re.compile(
     re.IGNORECASE,
 )
 _NON_TEXT_OUTPUT = frozenset({"audio", "image", "video", "speech", "embedding"})
+# Community quant packs and uncensored repacks. Official catalog rows stay.
+_QUANT_SPAM = re.compile(
+    r"\b(?:"
+    r"gguf|exl2|awq|gptq|fp8|mlx|"
+    r"bnb[-_ ]?4bit|bnb[-_ ]?8bit|"
+    r"4[-_ ]?bit|8[-_ ]?bit|"
+    r"uncensored|abliterated|gsq"
+    r")\b",
+    re.IGNORECASE,
+)
+_REPACKER_ORGS = frozenset(
+    {
+        "thebloke",
+        "bartowski",
+        "mradermacher",
+        "quantfactory",
+        "mlx-community",
+        "lmstudio-community",
+    }
+)
+# Stripped only for dedupe. Instruct and Base stay in the catalog when alone.
+_BASE_NOISE = re.compile(
+    r"\b(?:gguf|exl2|awq|gptq|fp8|mlx|instruct|base|uncensored|abliterated|gsq|rco|"
+    r"bnb|4bit|8bit|4 bit|8 bit)\b",
+    re.IGNORECASE,
+)
 _BENCHMARK = re.compile(
     r"\b(beats?|beating|outperforms?|outperformed|benchmarks?|leaderboards?|"
     r"sota|state of the art|better than|wins? against|#1|number one)\b",
@@ -126,6 +152,36 @@ def _within(stamp: int, *, now: datetime, hours: int) -> bool:
     moment = datetime.fromtimestamp(stamp, timezone.utc)
     current = now if now.tzinfo else now.replace(tzinfo=timezone.utc)
     return current - timedelta(hours=hours) <= moment <= current + timedelta(minutes=5)
+
+
+def _quant_blob(*parts: object) -> str:
+    chunks: list[str] = []
+    for part in parts:
+        if isinstance(part, str) and part.strip():
+            chunks.append(part)
+        elif isinstance(part, list):
+            chunks.extend(item for item in part if isinstance(item, str) and item.strip())
+    text = " ".join(chunks)
+    return text.replace("/", " ").replace("-", " ").replace("_", " ")
+
+
+def is_community_quant(model_id: str, name: str = "", *extra: object) -> bool:
+    """True for a community quant, uncensored repack, or known quant publisher."""
+
+    org = model_id.split("/", 1)[0].strip().casefold() if "/" in model_id else ""
+    if org in _REPACKER_ORGS:
+        return True
+    return _QUANT_SPAM.search(_quant_blob(model_id, name, *extra)) is not None
+
+
+def base_model_key(name: str, model_id: str = "") -> str:
+    """Key that collapses quant and Instruct/Base copies of one base model."""
+
+    raw = name.strip() or model_id.split("/", 1)[-1]
+    text = raw.replace("_", " ").replace("-", " ")
+    text = _BASE_NOISE.sub(" ", text)
+    text = re.sub(r"[^a-z0-9.]+", " ", text.casefold())
+    return " ".join(text.split())
 
 
 def base_model_id(model_id: str) -> str:
@@ -250,6 +306,8 @@ def releases_from_openrouter(
                 name = stripped
         if not name or _PLUMBING.search(name):
             continue
+        if is_community_quant(model_id, name, row.get("tags")):
+            continue
         pricing = row.get("pricing") if isinstance(row.get("pricing"), dict) else {}
         prompt = price_per_million(pricing.get("prompt"))
         completion = price_per_million(pricing.get("completion"))
@@ -289,7 +347,17 @@ def releases_from_openrouter(
         elif is_variant == current_variant and created > current_created:
             chosen[release.model_id] = (created, is_variant, release)
     ranked = sorted(chosen.values(), key=lambda item: (-item[0], item[2].model_id))
-    return tuple(item[2] for item in ranked[:limit])
+    kept: list[ModelRelease] = []
+    seen_bases: set[str] = set()
+    for _created, _is_variant, release in ranked:
+        key = base_model_key(release.name, release.model_id) or release.model_id.casefold()
+        if key in seen_bases:
+            continue
+        seen_bases.add(key)
+        kept.append(release)
+        if len(kept) >= limit:
+            break
+    return tuple(kept)
 
 
 def _hf_created(value: object) -> int | None:
@@ -324,6 +392,7 @@ def releases_from_huggingface(
         raise ModelCatalogError("catalog had no model list")
 
     found: list[ModelRelease] = []
+    seen_bases: set[str] = set()
     for row in rows:
         if not isinstance(row, dict):
             continue
@@ -345,6 +414,11 @@ def releases_from_huggingface(
             continue
         name = model_id.split("/", 1)[-1].replace("-", " ").replace("_", " ")
         name = " ".join(name.split())
+        if is_community_quant(model_id, name, row.get("tags"), row.get("library_name")):
+            continue
+        key = base_model_key(name, model_id)
+        if key and key in seen_bases:
+            continue
         card = row.get("cardData") if isinstance(row.get("cardData"), dict) else {}
         context = _context_length(card.get("context_length") if isinstance(card, dict) else None)
         if context is None:
@@ -363,6 +437,8 @@ def releases_from_huggingface(
                 open_weights=True,
             )
         )
+        if key:
+            seen_bases.add(key)
         if len(found) >= limit:
             break
     return tuple(found)
@@ -377,8 +453,14 @@ def merge_releases(
 
     kept: list[ModelRelease] = []
     seen: set[str] = set()
+    seen_bases: set[str] = set()
 
     def remember(release: ModelRelease) -> None:
+        if is_community_quant(release.model_id, release.name):
+            return
+        base = base_model_key(release.name, release.model_id)
+        if base and base in seen_bases:
+            return
         keys = {release.model_id.casefold()}
         if "/" in release.model_id:
             keys.add(release.model_id.split("/", 1)[-1].casefold())
@@ -390,6 +472,8 @@ def merge_releases(
         if keys & seen:
             return
         seen.update(keys)
+        if base:
+            seen_bases.add(base)
         kept.append(release)
 
     for release in primary:

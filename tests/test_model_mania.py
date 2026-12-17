@@ -101,6 +101,94 @@ class CatalogFilterTests(unittest.TestCase):
         self.assertEqual("", releases[-1].input_per_million)
         self.assertIsNone(releases[-1].context_length)
 
+    def test_quant_repacks_are_dropped_and_a_base_model_is_listed_once(self) -> None:
+        created = "2026-11-17T12:00:00.000Z"
+
+        def row(model_id: str, tags: list[str] | None = None) -> dict[str, object]:
+            payload: dict[str, object] = {
+                "id": model_id,
+                "likes": 400,
+                "pipeline_tag": "text-generation",
+                "createdAt": created,
+                "gated": False,
+            }
+            if tags:
+                payload["tags"] = tags
+            return payload
+
+        releases = releases_from_huggingface(
+            json.dumps(
+                [
+                    row("example-lab/north-text"),
+                    row("example-lab/north-text-gguf", ["gguf"]),
+                    row("example-lab/north-text-fp8"),
+                    row("example-lab/north-text-awq"),
+                    row("example-lab/north-text-gptq"),
+                    row("example-lab/north-text-exl2"),
+                    row("example-lab/north-text-mlx"),
+                    row("example-lab/north-text-bnb-4bit"),
+                    row("example-lab/north-text-uncensored"),
+                    row("example-lab/north-text-abliterated"),
+                    row("bartowski/north-text-pack"),
+                    row("example-lab/north-text-instruct"),
+                    row("example-lab/north-text-base"),
+                    row("example-lab/south-open"),
+                ]
+            ).encode(),
+            now=NOW,
+            max_age_hours=168,
+            min_likes=100,
+            limit=6,
+        )
+        ids = [item.model_id for item in releases]
+        self.assertEqual(["example-lab/north-text", "example-lab/south-open"], ids)
+        self.assertTrue(all("gguf" not in item.model_id for item in releases))
+        self.assertNotIn("instruct", " ".join(ids))
+
+        catalog = json.dumps(
+            {
+                "data": [
+                    {
+                        "id": "example-lab/north-text",
+                        "name": "North Text",
+                        "created": 1794999600,
+                        "context_length": 8000,
+                        "architecture": {"modality": "text->text", "output_modalities": ["text"]},
+                        "pricing": {"prompt": "0.000001", "completion": "0.000002"},
+                    },
+                    {
+                        "id": "example-lab/north-text-gguf",
+                        "name": "North Text GGUF",
+                        "created": 1794999600,
+                        "context_length": 8000,
+                        "architecture": {"modality": "text->text", "output_modalities": ["text"]},
+                        "pricing": {"prompt": "0", "completion": "0"},
+                    },
+                    {
+                        "id": "example-lab/north-text-instruct",
+                        "name": "North Text Instruct",
+                        "created": 1794999500,
+                        "context_length": 8000,
+                        "architecture": {"modality": "text->text", "output_modalities": ["text"]},
+                        "pricing": {"prompt": "0.000001", "completion": "0.000002"},
+                    },
+                    {
+                        "id": "example-lab/south-open",
+                        "name": "South Open",
+                        "created": 1794999400,
+                        "context_length": 8000,
+                        "architecture": {"modality": "text->text", "output_modalities": ["text"]},
+                        "pricing": {"prompt": "0.000001", "completion": "0.000002"},
+                    },
+                ]
+            }
+        ).encode()
+        routed = releases_from_openrouter(catalog, now=NOW, window_hours=60, limit=6)
+        self.assertEqual(
+            ["example-lab/north-text", "example-lab/south-open"],
+            [item.model_id for item in routed],
+        )
+
     def test_huggingface_keeps_recent_open_models_above_the_like_floor(self) -> None:
         releases = releases_from_huggingface(
             _load("huggingface-models.json"),
@@ -305,8 +393,10 @@ class CatalogFilterTests(unittest.TestCase):
         )
         html = render_html(brief)
         email = render_email(brief)
+        self.assertIn("Model Mania", html)
+        self.assertIn("Quick hits", email)
+        self.assertIn(">Models<", email)
         for rendered in (html, email):
-            self.assertIn("Model Mania", rendered)
             self.assertIn("Cedar Large", rendered)
             self.assertIn("Example Lab", rendered)
             self.assertIn("128,000 tokens", rendered)
@@ -419,7 +509,7 @@ class NoteSchemaTests(unittest.TestCase):
         self.assertEqual("", brief.model_notes[0].source_url)
         too_many = dict(payload)
         too_many["sections"] = sections + [{"name": f"Extra {index}", "stories": [story]} for index in range(5)]
-        with self.assertRaisesRegex(SchemaError, "1 to 12"):
+        with self.assertRaisesRegex(SchemaError, "at most 12"):
             parse_edition(too_many, expect_notes=True)
 
     def test_synthesis_drops_unsourced_notes_and_keeps_an_attributed_one(self) -> None:
