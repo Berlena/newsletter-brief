@@ -85,9 +85,10 @@ class MarketsFallbackTests(unittest.TestCase):
         self.assertNotIn("<summary", html.casefold())
         self.assertNotIn("markets-compact", html)
         self.assertNotIn("markets-full", html)
-        self.assertNotIn("width=\"50%\"", html)
+        self.assertNotIn('width="50%"', html)
+        self.assertIn(">Numbers<", html)
         self.assertEqual(1, html.count(">Markets<"))
-        self.assertIn("EUR/USD", html)
+        self.assertIn("EUR / USD", html)
         self.assertIn("1.1000", html)
         self.assertIn("Bitcoin", html)
         self.assertIn("unavailable", html)
@@ -99,11 +100,11 @@ class MarketsFallbackTests(unittest.TestCase):
         self.assertNotIn("Show the figures", html)
 
         stripped = _gmail(html)
-        self.assertIn("EUR/USD", stripped)
+        self.assertIn("EUR / USD", stripped)
         self.assertIn("1.1000", stripped)
         self.assertIn("Bitcoin", stripped)
         self.assertIn(source, stripped)
-        markets = stripped.split('id="figures"', 1)[1]
+        markets = stripped.split('id="numbers"', 1)[1]
         self.assertNotIn("display:none", markets)
 
     def test_page_shows_markets_without_a_toggle(self) -> None:
@@ -127,25 +128,37 @@ class MarketsFallbackTests(unittest.TestCase):
 
 
 class ManySectionTests(unittest.TestCase):
-    def test_sections_keep_config_order_as_kickers(self) -> None:
+    def test_sections_keep_config_order_as_topic_tags(self) -> None:
         page = render_html(_brief())
         email = render_email(_brief())
-        for html in (page, email):
-            markers = [f">{escape(name)}<" for name in NAMES]
-            positions = [html.index(marker) for marker in markers]
-            self.assertEqual(sorted(positions), positions)
-        self.assertNotIn("border-radius:999px", email)
-        self.assertIn("border-bottom:2px solid #34466C", email)
-        self.assertIn('bgcolor="#F9FAFB"', email)
-        self.assertIn("1.", email)
-        self.assertIn("Georgia", email)
+        markers = [f">{escape(name)}<" for name in NAMES]
+        positions = [email.index(marker) for marker in markers]
+        self.assertEqual(sorted(positions), positions)
+        self.assertIn(">30 seconds<", email)
+        self.assertIn(">Big story<", email)
+        self.assertIn(">Quick hits<", email)
+        self.assertIn(">Numbers<", email)
+        self.assertIn(">Worth a read<", email)
+        self.assertLess(email.index('id="hits"'), email.index(">AI<"))
+        self.assertLess(email.index('id="numbers"'), email.index('id="read"'))
+        self.assertLess(email.index('id="read"'), email.index(">Read Longer<"))
+        self.assertLess(email.index(">AI<"), email.index('id="read"'))
+        self.assertNotIn(">1.<", email)
+        self.assertIn("Lena Air", email)
+        self.assertIn('bgcolor="#f7f8fa"', email)
+        self.assertIn('bgcolor="#ffffff"', email)
+        self.assertIn("#f3f0fa", email)
+        self.assertIn("#edf6f1", email)
+        self.assertIn("#ddeaf0", email)
+        self.assertIn("#f9e4e0", email)
+        self.assertIn("#f7e3e8", email)
+        self.assertNotIn("Inter", email)
+        self.assertNotIn("Georgia", email)
         self.assertIn("--ai:", page)
         self.assertIn("--fin:", page)
         self.assertIn("--mkt:", page)
         self.assertIn("Lena Air", page)
-        self.assertNotIn("Lena Air", email)
         self.assertNotIn("Inter", page)
-        self.assertNotIn("Inter", email)
         self.assertIn("#232730", page)
         self.assertIn("#7c93c3", page)
         self.assertNotIn("#4a1028", page)
@@ -157,22 +170,28 @@ class ManySectionTests(unittest.TestCase):
         self.assertIn('<meta name="supported-color-schemes" content="light">', html)
         self.assertIn("color-scheme: light only", html)
         self.assertIn("supported-color-schemes: light", html)
-        self.assertNotIn("prefers-color-scheme", html)
-        self.assertIn('bgcolor="#F8F9FA"', html)
-        self.assertIn('bgcolor="#FFFFFF"', html)
-        self.assertIn("#111827", html)
-        self.assertIn("#4B5563", html)
-        self.assertIn("#E5E7EB", html)
-        self.assertIn("#25324B", html)
-        self.assertIn("#34466C", html)
-        self.assertNotIn("Why it matters.", html)
+        self.assertIn("prefers-color-scheme: dark", html)
+        self.assertIn("color-scheme: light only !important", html)
+        self.assertIn("[data-ogsc]", html)
+        self.assertIn("[data-ogsb]", html)
+        self.assertIn("u + .body", html)
+        self.assertIn('bgcolor="#f7f8fa"', html)
+        self.assertIn('bgcolor="#ffffff"', html)
+        self.assertIn("background-color:#f7f8fa", html)
+        self.assertIn("background-color:#ffffff", html)
+        self.assertIn("border-collapse:collapse", html)
+        self.assertNotIn("#1b2433", html)
+        self.assertNotIn("#111827", html)
+        self.assertIn("Why it matters.", html)
         self.assertNotIn("Key fact.", html)
         self.assertIn("It belongs in the brief.", html)
-        self.assertIn("Why·", html)
         self.assertIn("That's it for today.", html)
         self.assertNotIn("The links above are the ones that were in the inputs.", html)
         self.assertNotIn("Today's through-line", html)
         self.assertNotIn("One quiet line.", html)
+        self.assertIn("First fact", html)
+        self.assertNotIn("Second fact", html)
+        self.assertNotIn("Third fact", html)
 
 
 class QuietDayEmailTests(unittest.TestCase):
@@ -204,9 +223,10 @@ class QuietDayEmailTests(unittest.TestCase):
             public_demo=False,
         )
         shown = render_email(paired)
-        self.assertIn("Today's through-line", shown)
-        self.assertIn("Two letters share a thread.", shown)
+        self.assertNotIn("Today's through-line", shown)
+        self.assertEqual(1, shown.count("Two letters share a thread."))
         self.assertIn(">City<", shown)
+        self.assertIn(">Quick hits<", shown)
 
     def test_assembly_caps_one_story_and_drops_the_repeated_card(self) -> None:
         story = _story("One letter fills the morning")
@@ -243,6 +263,7 @@ class QuietDayEmailTests(unittest.TestCase):
         self.assertNotIn(">City<", email)
         self.assertNotIn(">Read Longer<", email)
         self.assertEqual(1, email.count("One letter fills the morning"))
+        self.assertLessEqual(email.count("library budget"), 2)
 
 
 if __name__ == "__main__":
