@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 import json
+import logging
 from collections.abc import Mapping
 from datetime import date
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
+
+LOGGER = logging.getLogger("newsletter_brief")
 
 from newsletter_brief.models import Brief, Event, ModelNote, Section, Story
 
@@ -108,30 +111,76 @@ def _story_fields(
     )
 
 
-def _context_pair(obj: Mapping[str, Any], path: str) -> tuple[str, str]:
-    context = _optional_text(obj["context"], f"{path}.context", maximum=220)
-    if len(context.split()) > 25:
-        raise SchemaError(f"{path}.context must be at most about 25 words")
-    source = obj["context_source"]
-    if not isinstance(source, str):
-        raise SchemaError(f"{path}.context_source must be a string")
-    source = source.strip()
+def _drop(path: str, reason: str) -> None:
+    LOGGER.warning("edition: dropped %s; %s", path, reason)
+
+
+def _lenient_text(value: Any, path: str, *, maximum: int) -> str:
+    """Keep a usable string. An empty or oversized optional line is dropped."""
+
+    if not isinstance(value, str):
+        _drop(path, "not a string")
+        return ""
+    cleaned = value.strip()
+    if len(cleaned) > maximum:
+        _drop(path, "too long")
+        return cleaned[:maximum].rstrip()
+    return cleaned
+
+
+def _context_pair(
+    obj: Mapping[str, Any], path: str, *, lenient: bool = False
+) -> tuple[str, str]:
+    if lenient:
+        context = _lenient_text(obj.get("context", ""), f"{path}.context", maximum=220)
+        if len(context.split()) > 25:
+            _drop(f"{path}.context", "more than 25 words")
+            context = ""
+        source = obj.get("context_source", "")
+        if not isinstance(source, str):
+            _drop(f"{path}.context_source", "not a string")
+            source = ""
+        source = source.strip()
+    else:
+        context = _optional_text(obj["context"], f"{path}.context", maximum=220)
+        if len(context.split()) > 25:
+            raise SchemaError(f"{path}.context must be at most about 25 words")
+        source = obj["context_source"]
+        if not isinstance(source, str):
+            raise SchemaError(f"{path}.context_source must be a string")
+        source = source.strip()
     if context and not source:
-        raise SchemaError(f"{path}.context needs a context_source URL")
+        if not lenient:
+            raise SchemaError(f"{path}.context needs a context_source URL")
+        _drop(f"{path}.context", "no context_source")
+        context = ""
     if source and not context:
-        raise SchemaError(f"{path}.context_source needs context text")
+        if not lenient:
+            raise SchemaError(f"{path}.context_source needs context text")
+        _drop(f"{path}.context_source", "no context text")
+        source = ""
     if source:
-        source = _https_url(source, f"{path}.context_source")
+        try:
+            source = _https_url(source, f"{path}.context_source")
+        except SchemaError:
+            if not lenient:
+                raise
+            _drop(f"{path}.context", "context_source was not a usable HTTPS URL")
+            context, source = "", ""
     return context, source
 
 
-def _edition_story(value: Any, path: str) -> Story:
+def _edition_story(value: Any, path: str, *, lenient: bool = False) -> Story:
     obj = _object(value, path, _STORY_KEYS | {"reactions", "context", "context_source"})
-    context, context_source = _context_pair(obj, path)
+    context, context_source = _context_pair(obj, path, lenient=lenient)
+    if lenient:
+        reactions = _lenient_text(obj.get("reactions", ""), f"{path}.reactions", maximum=300)
+    else:
+        reactions = _optional_text(obj["reactions"], f"{path}.reactions", maximum=300)
     return _story_fields(
         obj,
         path,
-        reactions=_optional_text(obj["reactions"], f"{path}.reactions", maximum=300),
+        reactions=reactions,
         context=context,
         context_source=context_source,
     )
@@ -340,8 +389,13 @@ def parse_edition(
     fact_count: int = 5,
     max_cards: int = 3,
     expect_notes: bool = False,
+    lenient: bool = False,
 ) -> Brief:
-    """Validate a personal-inbox brief. This path is not the synthetic demo."""
+    """Validate a personal-inbox brief. This path is not the synthetic demo.
+
+    ``lenient`` drops optional fields that the model left incomplete, such as a
+    context line with no source. A missing lead story is still an error.
+    """
 
     if not isinstance(value, dict):
         raise SchemaError("brief must be an object")
@@ -365,12 +419,24 @@ def parse_edition(
     raw_facts = obj["facts"]
     if not isinstance(raw_facts, list):
         raise SchemaError("brief.facts must be an array")
-    if not 1 <= len(raw_facts) <= fact_count:
-        raise SchemaError(f"brief.facts must contain 1 to {fact_count} items")
-    top_lines = tuple(
-        _text(line, f"brief.facts[{index}]", maximum=120)
-        for index, line in enumerate(raw_facts)
-    )
+    if lenient:
+        kept_facts: list[str] = []
+        for index, line in enumerate(raw_facts):
+            if len(kept_facts) >= fact_count:
+                _drop("brief.facts", "extra lines")
+                break
+            if not isinstance(line, str) or not line.strip() or len(line.strip()) > 120:
+                _drop(f"brief.facts[{index}]", "not a short line")
+                continue
+            kept_facts.append(line.strip())
+        top_lines = tuple(kept_facts)
+    else:
+        if not 1 <= len(raw_facts) <= fact_count:
+            raise SchemaError(f"brief.facts must contain 1 to {fact_count} items")
+        top_lines = tuple(
+            _text(line, f"brief.facts[{index}]", maximum=120)
+            for index, line in enumerate(raw_facts)
+        )
 
     raw_sections = obj["sections"]
     if not isinstance(raw_sections, list):
@@ -386,29 +452,69 @@ def parse_edition(
         name = _text(section_obj["name"], f"{section_path}.name", maximum=70)
         normalized_name = name.casefold()
         if normalized_name in section_names:
-            raise SchemaError(f"{section_path}.name must be unique")
+            if not lenient:
+                raise SchemaError(f"{section_path}.name must be unique")
+            _drop(section_path, "duplicate name")
+            continue
         section_names.add(normalized_name)
         raw_stories = section_obj["stories"]
         if not isinstance(raw_stories, list):
             raise SchemaError(f"{section_path}.stories must be an array")
-        if not 1 <= len(raw_stories) <= max_cards:
+        if lenient:
+            if len(raw_stories) > max_cards:
+                _drop(f"{section_path}.stories", "extra cards")
+                raw_stories = raw_stories[:max_cards]
+            if not raw_stories:
+                _drop(section_path, "no stories")
+                continue
+        elif not 1 <= len(raw_stories) <= max_cards:
             raise SchemaError(
                 f"{section_path}.stories must contain 1 to {max_cards} stories"
             )
-        stories = tuple(
-            _edition_story(story, f"{section_path}.stories[{story_index}]")
-            for story_index, story in enumerate(raw_stories)
-        )
-        sections.append(Section(name=name, stories=stories))
+        stories: list[Story] = []
+        for story_index, story in enumerate(raw_stories):
+            story_path = f"{section_path}.stories[{story_index}]"
+            try:
+                stories.append(_edition_story(story, story_path, lenient=lenient))
+            except SchemaError:
+                if not lenient:
+                    raise
+                _drop(story_path, "not a usable card")
+        if not stories:
+            if not lenient:
+                raise SchemaError(f"{section_path}.stories must contain 1 to {max_cards} stories")
+            _drop(section_path, "no usable stories")
+            continue
+        sections.append(Section(name=name, stories=tuple(stories)))
 
     raw_events = obj["events"]
     if not isinstance(raw_events, list):
         raise SchemaError("brief.events must be an array")
     if len(raw_events) > 8:
-        raise SchemaError("brief.events must contain at most 8 events")
-    events = tuple(
-        _event(event, f"brief.events[{index}]") for index, event in enumerate(raw_events)
-    )
+        if not lenient:
+            raise SchemaError("brief.events must contain at most 8 events")
+        _drop("brief.events", "extra events")
+        raw_events = raw_events[:8]
+    kept_events = []
+    for index, event in enumerate(raw_events):
+        try:
+            kept_events.append(_event(event, f"brief.events[{index}]"))
+        except SchemaError:
+            if not lenient:
+                raise
+            _drop(f"brief.events[{index}]", "not a usable event")
+    events = tuple(kept_events)
+
+    if lenient:
+        opening_note = _lenient_text(obj.get("opening_note", ""), "brief.opening_note", maximum=360)
+        why_this_matters = _lenient_text(
+            obj.get("why_this_matters", ""), "brief.why_this_matters", maximum=400
+        )
+    else:
+        opening_note = _optional_text(obj["opening_note"], "brief.opening_note", maximum=360)
+        why_this_matters = _optional_text(
+            obj["why_this_matters"], "brief.why_this_matters", maximum=400
+        )
 
     return Brief(
         synthetic=False,
@@ -416,12 +522,10 @@ def parse_edition(
         edition=_text(obj["edition"], "brief.edition", maximum=80),
         edition_date=edition_date,
         read_time_minutes=read_time,
-        opening_note=_text(obj["opening_note"], "brief.opening_note", maximum=360),
-        why_this_matters=_text(
-            obj["why_this_matters"], "brief.why_this_matters", maximum=400
-        ),
+        opening_note=opening_note,
+        why_this_matters=why_this_matters,
         top_lines=top_lines,
-        lead_story=_edition_story(obj["lead_story"], "brief.lead_story"),
+        lead_story=_edition_story(obj["lead_story"], "brief.lead_story", lenient=lenient),
         sections=tuple(sections),
         events=events,
         public_demo=False,

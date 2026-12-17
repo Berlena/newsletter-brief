@@ -11,6 +11,7 @@ from newsletter_brief.provider import DEFAULT_BASE_URL
 from newsletter_brief.inputs import load_feed
 from newsletter_brief.models import NewsletterFeed, NewsletterItem
 from newsletter_brief.schema import EDITION_JSON_SCHEMA, parse_brief, parse_edition
+from newsletter_brief.email_html import render_email
 from newsletter_brief.synthesis import (
     EDITION_INSTRUCTIONS,
     SynthesisError,
@@ -440,6 +441,100 @@ class RetryAndCostTests(unittest.TestCase):
                 client=_client(completions),
             )
         self.assertEqual(2, completions.calls)
+
+    def test_optional_context_without_a_source_still_writes_the_brief(self) -> None:
+        payload = _edition_payload()
+        payload["lead_story"]["context"] = "A line with no source."
+        payload["lead_story"]["context_source"] = ""
+        payload["opening_note"] = ""
+        payload["facts"] = []
+        calls = {"n": 0}
+
+        class Repeats:
+            def create(self, **kwargs: object) -> SimpleNamespace:
+                calls["n"] += 1
+                return SimpleNamespace(
+                    choices=[
+                        SimpleNamespace(
+                            message=SimpleNamespace(content=json.dumps(payload)),
+                            finish_reason="stop",
+                        )
+                    ]
+                )
+
+        with self.assertLogs("newsletter_brief", level="WARNING") as logs:
+            brief = live_edition_synthesis(
+                _edition_feed(),
+                api_key="k",
+                model="mock-model",
+                base_url=DEFAULT_BASE_URL,
+                title="Your Morning Brief",
+                client=_client(Repeats()),
+            )
+        self.assertEqual(2, calls["n"])
+        self.assertEqual("", brief.lead_story.context)
+        self.assertEqual("", brief.lead_story.context_source)
+        self.assertEqual("", brief.opening_note)
+        self.assertEqual((), brief.top_lines)
+        self.assertIn("context", "\n".join(logs.output).casefold())
+        html = render_email(brief)
+        self.assertIn("Library budget vote", html)
+        self.assertIn("That's it for today.", html)
+        self.assertNotIn("A line with no source.", html)
+        self.assertNotIn("<details", html.casefold())
+
+    def test_an_ungrounded_context_link_is_dropped_and_the_story_stays(self) -> None:
+        payload = _edition_payload()
+        second = "https://harbor-daily.example/river"
+        card = dict(payload["lead_story"])
+        card["title"] = "A second library note"
+        card["summary"] = "Harbor Daily says the river gauge was checked."
+        card["source_url"] = second
+        card["context"] = "Harbor Daily says the budget grew last year."
+        card["context_source"] = "https://invented.example/context"
+        payload["sections"] = [{"name": "City", "stories": [card]}]
+        payload["events"] = [
+            {
+                "title": "A meeting that was not in the letter",
+                "when": "Thursday",
+                "detail": "This event link is not in the inputs.",
+                "source_label": "Harbor Daily",
+                "source_url": "https://invented.example/event",
+            }
+        ]
+        feed = _edition_feed()
+        feed = NewsletterFeed(
+            synthetic=False,
+            edition_date=feed.edition_date,
+            items=feed.items
+            + (
+                NewsletterItem(
+                    item_id="m2",
+                    publication="Harbor Daily",
+                    topic="River",
+                    title="River gauge",
+                    excerpt="The gauge was checked.",
+                    source_url=second,
+                ),
+            ),
+        )
+        with self.assertLogs("newsletter_brief", level="WARNING") as logs:
+            brief = live_edition_synthesis(
+                feed,
+                api_key="k",
+                model="mock-model",
+                base_url=DEFAULT_BASE_URL,
+                title="Your Morning Brief",
+                client=_client(FakeCompletions(json.dumps(payload))),
+            )
+        self.assertEqual("A second library note", brief.sections[0].stories[0].title)
+        self.assertEqual("", brief.sections[0].stories[0].context)
+        self.assertEqual((), brief.events)
+        self.assertIn("dropped", "\n".join(logs.output).casefold())
+        html = render_email(brief)
+        self.assertIn("A second library note", html)
+        self.assertNotIn("invented.example", html)
+        self.assertNotIn("budget grew", html)
 
     def test_usage_line_uses_the_configured_prices(self) -> None:
         from newsletter_brief.synthesis import Usage, format_usage

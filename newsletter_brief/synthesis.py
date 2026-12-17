@@ -272,6 +272,37 @@ def _brief_urls(brief: Brief) -> set[str]:
     return {url for url in explicit | found if url}
 
 
+def soften_optional(brief: Brief, allowed_urls: set[str]) -> Brief:
+    """Drop context and events that are not safe to print. The lead story stays."""
+
+    def fix(story: Story) -> Story:
+        source = story.context_source
+        if story.context and (not source or source not in allowed_urls):
+            LOGGER.warning("edition: dropped context with no usable source")
+            return replace(story, context="", context_source="")
+        if source and not story.context:
+            LOGGER.warning("edition: dropped a context source with no context line")
+            return replace(story, context_source="")
+        return story
+
+    lead = fix(brief.lead_story)
+    sections: list[Section] = []
+    for section in brief.sections:
+        stories = tuple(fix(story) for story in section.stories)
+        if stories:
+            sections.append(Section(name=section.name, stories=stories))
+    events = []
+    for event in brief.events:
+        if event.source_url not in allowed_urls:
+            LOGGER.warning(
+                "edition: dropped an event whose link was not in the inputs: %s",
+                event.source_url,
+            )
+            continue
+        events.append(event)
+    return replace(brief, lead_story=lead, sections=tuple(sections), events=tuple(events))
+
+
 def ensure_grounded(
     brief: Brief,
     feed: NewsletterFeed,
@@ -419,15 +450,18 @@ def chat_json(
     user_payload: dict[str, Any],
     schema: dict[str, Any],
     accept: Any | None = None,
+    salvage: Any | None = None,
 ) -> tuple[Any, Usage]:
     """Chat Completions with one retry when the answer is cut off or fails the schema.
 
-    A transport failure is not retried. After the second bad answer, this raises
+    A transport failure is not retried. After the second bad answer, ``salvage``
+    may drop optional fields and keep the brief. If that also fails, this raises
     and the caller must not write a partial brief.
     """
 
     total = Usage()
     last = "model output was incomplete"
+    last_payload: Any = None
     for _attempt in range(2):
         try:
             response = _create_chat(
@@ -458,8 +492,17 @@ def chat_json(
             accepted = accept(payload) if accept is not None else payload
         except SchemaError as exc:
             last = str(exc)
+            last_payload = payload
             continue
         return accepted, total
+    if salvage is not None and last_payload is not None:
+        recovered = salvage(last_payload)
+        if recovered is not None:
+            LOGGER.warning(
+                "model output kept after one retry by dropping optional fields: %s",
+                last,
+            )
+            return recovered, total
     raise SynthesisError(
         f"{last} after one retry; no brief was written"
     )
@@ -665,12 +708,13 @@ def live_edition_synthesis(
     allowed_notes = note_source_allowlist(catalog) if include_notes else set()
     known = {release.model_id: release for release in catalog}
 
-    def accept(payload: Any) -> Brief:
+    def _with_notes(payload: Any, *, lenient: bool) -> Brief:
         brief = parse_edition(
             payload,
             fact_count=fact_count,
             max_cards=max_cards,
             expect_notes=include_notes,
+            lenient=lenient,
         )
         if not include_notes:
             return brief
@@ -689,6 +733,15 @@ def live_edition_synthesis(
             kept.append(ModelNote(note.model_id, cleaned, note.source_url))
         return replace(brief, model_notes=tuple(kept))
 
+    def accept(payload: Any) -> Brief:
+        return _with_notes(payload, lenient=False)
+
+    def salvage(payload: Any) -> Brief | None:
+        try:
+            return _with_notes(payload, lenient=True)
+        except SchemaError:
+            return None
+
     brief, call_usage = chat_json(
         client=client,
         model=model,
@@ -706,11 +759,14 @@ def live_edition_synthesis(
         ),
         schema=schema,
         accept=accept,
+        salvage=salvage,
     )
     if usage is not None:
         usage.add(call_usage)
     extra = {item["url"] for item in context_sources if item.get("url")}
     extra |= allowed_notes
+    allowed = {item.source_url for item in feed.items} | extra
+    brief = soften_optional(brief, allowed)
     ensure_grounded(brief, feed, extra_urls=extra)
     return assemble_edition(brief, fact_count=fact_count)
 
