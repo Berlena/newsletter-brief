@@ -12,6 +12,7 @@ import imaplib
 from newsletter_brief.inbox import (
     FolderRead,
     InboxError,
+    _assign_ids,
     clean_url,
     decode_modified_utf7,
     default_head,
@@ -26,6 +27,7 @@ from newsletter_brief.inbox import (
     section_active,
     sender_allowed,
 )
+from newsletter_brief.models import NewsletterItem
 from own_inbox_samples import LETTERS, eml_bytes, write_sample_mail
 
 NOW = datetime(2026, 11, 18, 8, 0, tzinfo=timezone.utc)
@@ -87,6 +89,21 @@ class LinkTests(unittest.TestCase):
             urls,
         )
         self.assertEqual("Library budget vote", links[0][1])
+
+    def test_zero_char_cap_does_not_cut_the_excerpt(self) -> None:
+        paragraph = "The council posted the full agenda. " * 40
+        html = (
+            "<html><body>"
+            '<a href="https://harbor-daily.example/library-vote">Library budget vote</a>'
+            f"<p>{paragraph}</p>"
+            "</body></html>"
+        )
+        full = extract_links(html, "", subject="Library budget vote", max_chars=0)
+        capped = extract_links(html, "", subject="Library budget vote", max_chars=80)
+        self.assertEqual("https://harbor-daily.example/library-vote", full[0][0])
+        self.assertGreater(len(full[0][2]), 200)
+        self.assertLessEqual(len(capped[0][2]), 80)
+        self.assertIn("agenda", full[0][2])
 
     def test_known_redirect_host_uses_the_head_hook_once(self) -> None:
         calls: list[str] = []
@@ -602,6 +619,108 @@ class FolderModeTests(unittest.TestCase):
         self.assertIn("HEADER.FIELDS", str(fetch[1]))
         self.assertNotIn("BODY.PEEK[]", str(fetch[1]))
         self.assertIn(("select", "Newsletters", True), fake.calls)
+
+
+class UnlimitedCapTests(unittest.TestCase):
+    def test_zero_total_keeps_every_story_and_does_not_mark_a_trim(self) -> None:
+        grouped = []
+        for index in range(41):
+            grouped.append(
+                (
+                    NOW,
+                    (
+                        NewsletterItem(
+                            item_id="",
+                            publication="Harbor Daily",
+                            topic="City",
+                            title=f"Story {index}",
+                            excerpt="x" * 80,
+                            source_url=f"https://harbor-daily.example/story-{index}",
+                        ),
+                    ),
+                )
+            )
+        opened = _assign_ids(grouped, max_total_chars=0)
+        self.assertEqual(41, len(opened.items))
+        self.assertFalse(opened.trimmed)
+        capped = _assign_ids(grouped, max_total_chars=100)
+        self.assertLess(len(capped.items), 41)
+        self.assertTrue(capped.trimmed)
+
+    def test_zero_message_cap_reads_every_recent_letter(self) -> None:
+        messages = {
+            b"1": _message(
+                "Harbor Daily <desk@harbor-daily.example>",
+                "First letter",
+                "https://harbor-daily.example/first",
+                "Wed, 18 Nov 2026 07:00:00 +0000",
+            ),
+            b"2": _message(
+                "Harbor Daily <desk@harbor-daily.example>",
+                "Second letter",
+                "https://harbor-daily.example/second",
+                "Wed, 18 Nov 2026 07:10:00 +0000",
+            ),
+            b"3": _message(
+                "Harbor Daily <desk@harbor-daily.example>",
+                "Third letter",
+                "https://harbor-daily.example/third",
+                "Wed, 18 Nov 2026 07:20:00 +0000",
+            ),
+        }
+
+        def collect(max_messages: int) -> list[str]:
+            fake = FakeIMAP(messages)
+
+            def connector(host: str, port: int) -> FakeIMAP:
+                return fake
+
+            found = read_imap(
+                host="imap.example",
+                port=993,
+                user="you@example.com",
+                password="mailbox-secret-value",
+                folder="INBOX",
+                hours=24,
+                allowlist=("harbor-daily.example",),
+                max_messages=max_messages,
+                max_chars=0,
+                max_total_chars=0,
+                now=NOW,
+                connector=connector,
+                head=None,
+            )
+            return [item.source_url for item in found.items]
+
+        self.assertEqual(
+            [
+                "https://harbor-daily.example/first",
+                "https://harbor-daily.example/second",
+                "https://harbor-daily.example/third",
+            ],
+            collect(0),
+        )
+        self.assertEqual(["https://harbor-daily.example/third"], collect(1))
+        self.assertFalse(
+            _assign_ids(
+                [
+                    (
+                        NOW,
+                        (
+                            NewsletterItem(
+                                item_id="",
+                                publication="Harbor Daily",
+                                topic="City",
+                                title="Kept whole",
+                                excerpt="word " * 100,
+                                source_url="https://harbor-daily.example/whole",
+                            ),
+                        ),
+                    )
+                ],
+                max_total_chars=0,
+            ).trimmed
+        )
 
 
 if __name__ == "__main__":

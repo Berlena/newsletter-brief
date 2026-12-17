@@ -12,6 +12,7 @@ from xml.etree.ElementTree import Element
 from newsletter_brief.http_get import HttpError, read_https
 from newsletter_brief.inbox import clean_url, extract_links
 from newsletter_brief.models import NewsletterItem
+from newsletter_brief.prefilter import clip_text
 
 MAX_FEED_BYTES = 1_000_000
 FEED_TIMEOUT = 10.0
@@ -200,7 +201,7 @@ def items_from_feed(
         if not links and entry.link:
             cleaned = clean_url(entry.link)
             if cleaned:
-                links = ((cleaned, title[:180], title[:max_chars]),)
+                links = ((cleaned, title[:180], clip_text(title, max_chars)),)
         for url, link_title, excerpt in links:
             items.append(
                 NewsletterItem(
@@ -208,7 +209,7 @@ def items_from_feed(
                     publication=publication,
                     topic=title[:80],
                     title=(link_title or title)[:180],
-                    excerpt=excerpt[:max_chars],
+                    excerpt=clip_text(excerpt, max_chars),
                     source_url=url,
                     section=section,
                     origin="feed",

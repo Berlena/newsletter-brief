@@ -386,14 +386,67 @@ def _link(url: str, label: str, *, ink: bool, size: str, weight: str) -> str:
     )
 
 
-def _via(label: str) -> str:
-    if not label:
+def _via(label: str, url: str = "") -> str:
+    """Muted source tag. A URL makes the whole ``via <source>`` chip a link."""
+
+    cleaned = " ".join(label.split())
+    if not cleaned:
         return ""
-    return (
-        f'{_gap(6)}<span style="display:inline-block;background:{_SOFT};color:{_INK2};'
+    style = (
+        f"display:inline-block;background:{_SOFT};color:{_INK2};"
         f"font-family:{_MONO};font-size:10.5px;letter-spacing:.03em;border-radius:6px;"
-        f'padding:2px 6px;line-height:1.4;white-space:nowrap;">via {escape(label)}</span>'
+        f"padding:2px 6px;line-height:1.4;white-space:nowrap;text-decoration:none;"
     )
+    inner = f"via {escape(cleaned)}"
+    if url:
+        tag = f'<a href="{escape(url, quote=True)}" style="{style}">{inner}</a>'
+    else:
+        tag = f'<span style="{style}">{inner}</span>'
+    return f"{_gap(6)}{tag}"
+
+
+def _linked_source(label: str, url: str) -> str:
+    """Source attribution. With a URL it reads ``via <source>`` and is a link."""
+
+    cleaned = " ".join(label.split())
+    if not cleaned:
+        return ""
+    text = f"via {cleaned}" if url else cleaned
+    shown = escape(text)
+    if not url:
+        return shown
+    return (
+        f'<a href="{escape(url, quote=True)}" style="color:{_INK3};'
+        f'font-family:{_MONO};text-decoration:none;">{shown}</a>'
+    )
+
+
+def glance_lines(brief: Brief) -> list[str]:
+    """Short headlines from 30 seconds, else the big story and section headlines."""
+
+    shorts = [" ".join(line.split()) for line in brief.top_lines if line and line.strip()]
+    if shorts:
+        shown = [
+            " ".join(headline.split())
+            for headline, _short, _story in _takeaways(brief)
+            if headline.strip()
+        ]
+        return shown or shorts
+    found: list[str] = []
+    seen: set[str] = set()
+    lead = " ".join(brief.lead_story.title.split())
+    if lead:
+        found.append(lead)
+        seen.add(lead.casefold())
+    for section in brief.sections:
+        for story in section.stories:
+            title = " ".join(story.title.split())
+            key = title.casefold()
+            if not title or key in seen:
+                continue
+            seen.add(key)
+            found.append(title)
+    return found
 
 
 def _meta(text: str) -> str:
@@ -578,7 +631,7 @@ def _thirty(items: list[tuple[str, str, Story]]) -> str:
         )
         if short:
             chunks.append(_gap(4) + _p(emphasize(short), f"font-size:14.5px;line-height:1.5;color:{_INK2};"))
-        via = _via(story.source_label)
+        via = _via(story.source_label, story.source_url)
         if via:
             chunks.append(via)
     return _pad_card(_table(_CARD, _tr(_CARD, _td(_CARD, "".join(chunks), style=f"padding:0 18px 16px 18px;font-family:{_FONT};color:{_INK};")), css="gp-card", extra=f"max-width:560px;border:1px solid {_LINE};border-radius:18px;"))
@@ -635,8 +688,12 @@ def _big(brief: Brief) -> str:
                 f"font-size:15px;line-height:1.5;color:{_INK2};border-left:2px solid {_PERI};padding-left:12px;",
             )
         )
-    source_bits = [part for part in (lead.source_label, f"{brief.read_time_minutes} min read") if part]
-    source = " · ".join(source_bits)
+    pieces: list[str] = []
+    source_label = _linked_source(lead.source_label, lead.source_url)
+    if source_label:
+        pieces.append(source_label)
+    pieces.append(escape(f"{brief.read_time_minutes} min read"))
+    source = " · ".join(pieces)
     original = ""
     if lead.source_url:
         original = (
@@ -647,7 +704,7 @@ def _big(brief: Brief) -> str:
     source_line = ""
     if source or original:
         source_line = _gap(12) + _p(
-            f"{escape(source)}{original}" if source else original.lstrip(" · "),
+            f"{source}{original}" if source else original.lstrip(" · "),
             f"font-family:{_MONO};font-size:11.5px;line-height:1.5;color:{_INK3};",
         )
     kind = _edition_kind(brief.edition_date)
@@ -672,14 +729,30 @@ def _big(brief: Brief) -> str:
     )
 
 
-def _hit(tag: str, tag_bg: str, title_html: str, body: str, meta: str, extra_tag: str = "") -> str:
+def _hit(
+    tag: str,
+    tag_bg: str,
+    title_html: str,
+    body: str,
+    meta: str,
+    extra_tag: str = "",
+    meta_html: str = "",
+) -> str:
     tags = _chip(tag, tag_bg)
     if extra_tag:
         tags += " &nbsp;" + extra_tag
     parts = [f'<div style="line-height:1;">{tags}</div>', _gap(7), title_html]
     if body:
         parts.append(_gap(6) + _p(emphasize(body), f"font-size:14.5px;line-height:1.6;color:{_INK2};"))
-    if meta:
+    if meta_html:
+        parts.append(
+            _gap(7)
+            + _p(
+                meta_html,
+                f"font-family:{_MONO};font-size:11.5px;line-height:1.5;color:{_INK3};",
+            )
+        )
+    elif meta:
         parts.append(_gap(7) + _meta(meta))
     return "".join(parts)
 
@@ -695,7 +768,14 @@ def _story_hit(section: str, index: int, story: Story) -> str:
         _link(story.source_url, story.title, ink=False, size="17px", weight="500"),
         f"font-size:17px;line-height:1.34;font-weight:500;letter-spacing:-.02em;color:{_INK};",
     )
-    return _hit(label, background, title, body, story.source_label)
+    return _hit(
+        label,
+        background,
+        title,
+        body,
+        "",
+        meta_html=_linked_source(story.source_label, story.source_url),
+    )
 
 
 def _model_hit(release: ModelRelease) -> str:
@@ -736,18 +816,20 @@ def _model_hit(release: ModelRelease) -> str:
 def _pulse_hit(item: PulseItem) -> str:
     label, background, _accent = _TOPIC["pulse"]
     source = "HN" if item.source.casefold() == "hacker news" else item.source
-    bits = [source]
+    bits: list[str] = []
+    if source:
+        bits.append(_linked_source(source, item.url))
     if item.points:
         unit = "point" if item.points == 1 else "points"
-        bits.append(f"{item.points} {unit}")
+        bits.append(escape(f"{item.points} {unit}"))
     if item.comments:
         unit = "comment" if item.comments == 1 else "comments"
-        bits.append(f"{item.comments} {unit}")
+        bits.append(escape(f"{item.comments} {unit}"))
     title = _p(
         _link(item.url, item.title, ink=False, size="15.5px", weight="500"),
         f"font-size:15.5px;line-height:1.4;font-weight:500;color:{_INK};",
     )
-    return _hit(label, background, title, "", " · ".join(bits))
+    return _hit(label, background, title, "", "", meta_html=" · ".join(bit for bit in bits if bit))
 
 
 def _berlin_hit(event: LumaEvent) -> str:
@@ -900,13 +982,22 @@ def _worth(sections: tuple[Section, ...], lead: Story) -> str:
             if _same_card(story, lead):
                 continue
             copy = card_copy(story)
+            source = _linked_source(story.source_label, story.source_url)
             rows.append(
                 _p(
                     _link(story.source_url, story.title, ink=False, size="18px", weight="500"),
                     f"font-size:18px;line-height:1.32;font-weight:500;letter-spacing:-.02em;color:{_INK};",
                 )
                 + (_gap(6) + _p(emphasize(copy.summary), f"font-size:14.5px;line-height:1.6;color:{_INK2};") if copy.summary else "")
-                + (_gap(7) + _meta(story.source_label) if story.source_label else "")
+                + (
+                    _gap(7)
+                    + _p(
+                        source,
+                        f"font-family:{_MONO};font-size:11.5px;line-height:1.5;color:{_INK3};",
+                    )
+                    if source
+                    else ""
+                )
             )
     if not rows:
         return ""

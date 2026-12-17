@@ -169,6 +169,9 @@ smtp_host = "smtp.gmail.com"
 smtp_port = 587
 to = "you@example.com"
 # bcc = ["partner@example.com"]
+# Display name on the From line. When this is omitted, the brief title is used,
+# so Apple Mail and Gmail show that name instead of the mailbox address.
+# sender_name = "the gist"
 
 # Luma invites in the mailbox become Berlin tickets. The box is omitted when
 # there is nothing to show. Macro dates such as a Fed meeting are not events.
@@ -187,6 +190,11 @@ berlin_only = true
 # timeout_seconds = 8
 
 [limits]
-max_messages = 30
-max_chars_per_message = 20000
-max_total_chars = 60000
+# 0 turns a cap off. Stories are then not cut for that limit, and
+# max_total_chars = 0 does not log that the text cap was reached.
+# A positive number restores a cap. The previous values were 30 messages,
+# 20000 characters each, and 60000 characters in total.
+# Negative numbers are rejected. max_items_per_section stays from 1 to 40.
+max_messages = 0
+max_chars_per_message = 0
+max_total_chars = 0

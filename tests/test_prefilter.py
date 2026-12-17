@@ -99,6 +99,16 @@ class PrefilterTests(unittest.TestCase):
             logger.removeHandler(handler)
         self.assertIn("items before prefilter: 4; after: 2", records)
 
+    def test_zero_char_cap_keeps_the_whole_excerpt(self) -> None:
+        body = "The council posted the full agenda for Thursday. " * 20
+        kept = finish_prefilter(
+            [_item("Library vote", "https://harbor-daily.example/vote", body)],
+            max_chars=0,
+            max_per_section=5,
+        )
+        self.assertGreater(len(kept[0].excerpt), 200)
+        self.assertIn("agenda", kept[0].excerpt)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -202,9 +202,12 @@ unless the folder has no matching mail.
 
 6. Optional: email the file to yourself. In `config.toml`, set
 `delivery.enabled` to true and set the SMTP host. The program uses the same
-login and the same app password. Add addresses under `delivery.bcc` when you
-want a partner or a friend to receive it without seeing each other's
-addresses. Leave delivery false if you only want the file.
+login and the same app password. The From line uses the brief title, or
+`delivery.sender_name` when that is set, so the inbox shows a name instead of
+the raw address. The subject is a short preview of the headlines. Add
+addresses under `delivery.bcc` when you want a partner or a friend to receive
+it without seeing each other's addresses. Leave delivery false if you only
+want the file.
 
 Luma invites in the mailbox become Berlin tickets. The box is left out when
 there are none, and a macro date such as a Fed meeting is not a ticket.
@@ -472,14 +475,15 @@ Nothing else is sent. The program does not mark, move, or delete mail.
 
 This is an estimate, not a quote, and it only applies if you use a priced API.
 
-Assumption: one run a day, at the text cap of about 60,000 characters of
-newsletter text in (roughly 15,000 tokens) and about 1,500 tokens of brief
-out. At a small-model list price around $0.40 per million input tokens and
-$1.60 per million output tokens, that is roughly one US cent a day. Those
-were public rates in the gpt-4.1-mini class in 2025. A larger priced model
-can be several cents. A local model has no API fee. Your provider's prices
-change, and your newsletters may be shorter than the cap. Check the prices
-on the account you actually use.
+Assumption: one run a day, at the default text cap of about 60,000 characters
+of newsletter text in (roughly 15,000 tokens) and about 1,500 tokens of brief
+out. Set `limits.max_total_chars` to 0 when you want the whole window sent
+instead. At a small-model list price around $0.40 per million input tokens and
+$1.60 per million output tokens, that is roughly one US cent a day at the
+default cap. Those were public rates in the gpt-4.1-mini class in 2025. A
+larger priced model can be several cents. A local model has no API fee. Your
+provider's prices change, and your newsletters may be shorter than the cap.
+Check the prices on the account you actually use.
 
 A run that stops before the model call, including a morning with no matching
 mail, does not call the provider.
@@ -494,9 +498,15 @@ mail, does not call the provider.
   default and does not mark mail as read.
 - There is no Microsoft or Google sign-in flow. Accounts that have dropped
   app passwords cannot be used here.
-- Text sent to the model is capped (30 messages, 20,000 characters each,
-  60,000 characters in total, unless you change `limits` in the config).
-  Extra stories are left out. The run logs that the text cap was reached.
+- Text sent to the model is capped unless you turn a limit off. The defaults,
+  used when `[limits]` omits a key, are 30 messages, 20,000 characters each,
+  and 60,000 characters in total. Set `max_messages`, `max_chars_per_message`,
+  or `max_total_chars` to 0 to disable that limit. With `max_total_chars = 0`,
+  stories are not dropped for the text cap (including the 40-story ceiling
+  that shared the same warning) and the run does not log that the cap was
+  reached. Negative numbers are rejected. `max_items_per_section` stays a
+  count from 1 to 40. Extra stories are left out only while a cap is on. The
+  run then logs that the text cap was reached.
 - Links have to be https. Tracking parameters are removed. A known redirect
   is followed only with one short request, and only when that is cheap.
   If it is not, the original link is kept.

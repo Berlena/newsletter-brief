@@ -78,9 +78,17 @@ def dedupe_links(items: Sequence[NewsletterItem]) -> list[NewsletterItem]:
     return [chosen[url] for url in order]
 
 
+def clip_text(text: str, max_chars: int) -> str:
+    """Return text whole when max_chars is 0. A positive value keeps a prefix."""
+
+    if max_chars <= 0:
+        return text
+    return text[:max_chars]
+
+
 def _clip(item: NewsletterItem, *, max_chars: int) -> NewsletterItem:
     excerpt = strip_boilerplate(item.excerpt)
-    if len(excerpt) > max_chars:
+    if max_chars > 0 and len(excerpt) > max_chars:
         excerpt = excerpt[:max_chars].rstrip()
     if excerpt == item.excerpt:
         return item

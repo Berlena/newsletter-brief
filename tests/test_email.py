@@ -8,7 +8,7 @@ from datetime import date
 from html import escape
 
 from newsletter_brief.email_html import BLINK_SRC, WAVE_SRC, mascot_files, render_email
-from newsletter_brief.models import Brief, Figure, Section, Story
+from newsletter_brief.models import Brief, Figure, PulseItem, Section, Story
 from newsletter_brief.renderer import render_html
 from newsletter_brief.synthesis import assemble_edition
 
@@ -285,6 +285,121 @@ class QuietDayEmailTests(unittest.TestCase):
         self.assertNotIn(">Read Longer<", email)
         self.assertEqual(1, email.count("One letter fills the morning"))
         self.assertLessEqual(email.count("library budget"), 2)
+
+
+def _linked_brief() -> Brief:
+    lead = Story(
+        title="The library vote is Thursday",
+        summary="The council votes on Thursday.",
+        why_it_matters="A budget decides what stays open.",
+        key_fact="Thursday",
+        source_label='Strictly <vc> "notes"',
+        source_url="https://strictly.example/lead",
+    )
+    fund = Story(
+        title="A fund closed",
+        summary="A placeholder fund closed its round.",
+        why_it_matters="It is a second source.",
+        key_fact="Closed",
+        source_label="Strictlyvc",
+        source_url="https://strictly.example/fund",
+    )
+    essay = Story(
+        title="A long essay",
+        summary="A longer placeholder.",
+        why_it_matters="It is worth the time.",
+        key_fact="Long",
+        source_label="Long Notes",
+        source_url="https://essays.example/long",
+    )
+    plain = Story(
+        title="No link here",
+        summary="This card has a source name and no URL.",
+        why_it_matters="The label should stay plain text.",
+        key_fact="Plain",
+        source_label="Plain Notes",
+        source_url="",
+    )
+    return Brief(
+        synthetic=False,
+        title="the gist",
+        edition="Thursday",
+        edition_date=date(2026, 12, 17),
+        read_time_minutes=3,
+        opening_note="",
+        why_this_matters="",
+        top_lines=("Library vote is Thursday",),
+        lead_story=lead,
+        sections=(
+            Section(name="AI", stories=(fund,)),
+            Section(name="City", stories=(plain,)),
+            Section(name="Read Longer", stories=(essay,)),
+        ),
+        public_demo=False,
+        pulse=(
+            PulseItem(
+                source="r/startups",
+                title="Hot thread",
+                url="https://threads.example/hot",
+                points=12,
+                comments=3,
+            ),
+        ),
+    )
+
+
+class SourceLinkTests(unittest.TestCase):
+    def test_via_labels_are_links_and_headlines_stay_linked(self) -> None:
+        email = render_email(_linked_brief())
+        page = render_html(_linked_brief())
+
+        def anchor(html: str, url: str, label: str) -> str:
+            match = re.search(
+                rf'<a\b[^>]*href="{re.escape(url)}"[^>]*>{re.escape(label)}</a>',
+                html,
+            )
+            self.assertIsNotNone(match, f"missing link {label} -> {url}")
+            return match.group(0)
+
+        chip = anchor(email, "https://strictly.example/lead", 'via Strictly &lt;vc&gt; &quot;notes&quot;')
+        self.assertIn("text-decoration:none", chip)
+        self.assertIn("color:#555c6b", chip)
+        self.assertIn("background:#eef2fa", chip)
+        self.assertNotIn("underline", chip)
+        headline = anchor(email, "https://strictly.example/lead", "Library vote is Thursday")
+        self.assertIn("color:#232730", headline)
+        anchor(email, "https://strictly.example/fund", "A fund closed")
+        fund_via = anchor(email, "https://strictly.example/fund", "via Strictlyvc")
+        self.assertIn("text-decoration:none", fund_via)
+        self.assertIn("color:#6f7685", fund_via)
+        anchor(email, "https://essays.example/long", "A long essay")
+        anchor(email, "https://essays.example/long", "via Long Notes")
+        reddit = anchor(email, "https://threads.example/hot", "via r/startups")
+        self.assertIn("text-decoration:none", reddit)
+        anchor(email, "https://threads.example/hot", "Hot thread")
+        self.assertIn(">Plain Notes<", email)
+        self.assertNotRegex(email, r"<a[^>]*>Plain Notes</a>")
+        self.assertNotRegex(email, r"<a[^>]*>via Plain Notes</a>")
+        self.assertIn("Lena Air", email)
+        self.assertNotIn("Inter", email)
+        self.assertIn('content="light only"', email)
+
+        page_lead = anchor(
+            page,
+            "https://strictly.example/lead",
+            'via Strictly &lt;vc&gt; &quot;notes&quot; ↗',
+        )
+        self.assertIn('class="src-link"', page_lead)
+        anchor(page, "https://strictly.example/fund", "via Strictlyvc ↗")
+        anchor(page, "https://essays.example/long", "via Long Notes ↗")
+        self.assertIn('href="https://threads.example/hot"', page)
+        self.assertIn("via r/startups", page)
+        self.assertIn(">Hot thread<", page)
+        self.assertNotIn("via Plain Notes", page)
+        self.assertIn("Lena Air", page)
+        self.assertNotIn("Inter", page)
+        self.assertIn("text-decoration: none", page)
+        self.assertIn("color: var(--ink2)", page)
 
 
 if __name__ == "__main__":

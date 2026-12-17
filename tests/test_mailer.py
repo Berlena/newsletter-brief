@@ -3,8 +3,10 @@ from __future__ import annotations
 import logging
 import smtplib
 import unittest
+from datetime import date
 
-from newsletter_brief.mailer import DeliveryError, send_brief
+from newsletter_brief.mailer import DeliveryError, from_header, send_brief, subject_line
+from newsletter_brief.models import Brief, Section, Story
 
 
 class FakeSMTP:
@@ -124,6 +126,152 @@ class MailerTests(unittest.TestCase):
             )
         self.assertNotIn("mailbox-secret-value", str(caught.exception))
         self.assertIn("sending the brief failed", str(caught.exception))
+
+    def test_from_header_uses_the_display_name(self) -> None:
+        self.assertEqual("the gist <you@example.com>", from_header("the gist", "you@example.com"))
+        self.assertEqual("you@example.com", from_header("", "you@example.com"))
+        quoted = from_header("Lena, desk", "you@example.com")
+        self.assertIn("Lena, desk", quoted)
+        self.assertIn("you@example.com", quoted)
+        fake = FakeSMTP()
+        send_brief(
+            host="smtp.example",
+            port=587,
+            user="you@example.com",
+            password="mailbox-secret-value",
+            recipient="you@example.com",
+            sender_name="the gist",
+            subject="Library vote · River gauge",
+            html="<p>Hello</p>",
+            client_factory=lambda host, port: fake,
+        )
+        self.assertEqual("the gist <you@example.com>", fake.message["From"])
+        self.assertEqual("Library vote · River gauge", fake.message["Subject"])
+        self.assertEqual("you@example.com", fake.message["To"])
+
+
+def _story(title: str, url: str = "https://harbor-daily.example/story") -> Story:
+    return Story(
+        title=title,
+        summary="A placeholder sentence.",
+        why_it_matters="It belongs in the brief.",
+        key_fact="One fact",
+        source_label="Harbor Daily",
+        source_url=url,
+    )
+
+
+def _brief(*, lines: tuple[str, ...] = (), lead: str = "", sections: tuple[Section, ...] = ()) -> Brief:
+    return Brief(
+        synthetic=False,
+        title="the gist",
+        edition="Thursday",
+        edition_date=date(2026, 12, 17),
+        read_time_minutes=2,
+        opening_note="",
+        top_lines=lines,
+        lead_story=_story(lead) if lead else _story(""),
+        sections=sections,
+        public_demo=False,
+    )
+
+
+class SubjectLineTests(unittest.TestCase):
+    def test_subject_joins_thirty_second_lines_until_the_cap(self) -> None:
+        stories = (
+            Section(
+                name="City",
+                stories=(
+                    _story("River card", "https://canopy-notes.example/river"),
+                    _story("Stall card", "https://field-table.example/stall"),
+                ),
+            ),
+        )
+        short = subject_line(
+            _brief(
+                lines=("Library vote", "River gauge", "Winter stall"),
+                lead="Ignored lead",
+                sections=stories,
+            ),
+            title="the gist",
+        )
+        self.assertEqual("Library vote · River gauge · Winter stall", short)
+        first = "A" * 80
+        second = "B" * 20
+        stopped = subject_line(
+            _brief(
+                lines=(first, second),
+                lead="Ignored",
+                sections=(
+                    Section(
+                        name="City",
+                        stories=(_story("Other card", "https://canopy-notes.example/other"),),
+                    ),
+                ),
+            ),
+            title="the gist",
+        )
+        self.assertEqual(first, stopped)
+        self.assertNotIn(second, stopped)
+
+    def test_a_long_first_line_is_trimmed_with_an_ellipsis(self) -> None:
+        line = "Word " * 30
+        subject = subject_line(_brief(lines=(line.strip(),), lead="Ignored"), title="the gist")
+        self.assertLessEqual(len(subject), 92)
+        self.assertTrue(subject.endswith("…"))
+        self.assertNotIn(" · ", subject)
+
+    def test_without_glance_lines_the_subject_uses_story_headlines(self) -> None:
+        brief = _brief(
+            lead="The library vote is Thursday",
+            sections=(
+                Section(
+                    name="City",
+                    stories=(
+                        _story(
+                            "The river gauge crossed its line",
+                            "https://canopy-notes.example/gauge",
+                        ),
+                    ),
+                ),
+                Section(
+                    name="Markets",
+                    stories=(
+                        _story(
+                            "The library vote is Thursday",
+                            "https://field-table.example/repeat",
+                        ),
+                    ),
+                ),
+            ),
+        )
+        subject = subject_line(brief, title="the gist")
+        self.assertEqual(
+            "The library vote is Thursday · The river gauge crossed its line",
+            subject,
+        )
+
+    def test_an_empty_brief_falls_back_to_the_title_and_date(self) -> None:
+        empty = Brief(
+            synthetic=False,
+            title="the gist",
+            edition="Thursday",
+            edition_date=date(2026, 12, 17),
+            read_time_minutes=1,
+            opening_note="",
+            top_lines=(),
+            lead_story=Story(
+                title="",
+                summary="",
+                why_it_matters="",
+                key_fact="",
+                source_label="",
+                source_url="",
+            ),
+            sections=(),
+            public_demo=False,
+        )
+        self.assertEqual("the gist · 17 Dec 2026", subject_line(empty, title="the gist"))
 
 
 if __name__ == "__main__":
