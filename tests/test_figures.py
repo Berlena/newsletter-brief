@@ -5,12 +5,16 @@ import unittest
 from datetime import date
 from unittest.mock import patch
 
+from newsletter_brief.email_html import render_email
 from newsletter_brief.figures import (
     COINGECKO_URL,
     ECB_DAILY_URL,
+    ECB_HIST_URL,
     fetch_figures,
     parse_coingecko,
+    parse_ecb_changes,
     parse_ecb_daily,
+    parse_yahoo_chart,
 )
 from newsletter_brief.models import Brief, Figure, Section, Story
 from newsletter_brief.renderer import render_html
@@ -56,7 +60,7 @@ class FigureParseTests(unittest.TestCase):
     def test_coingecko_keeps_a_missing_coin_out(self) -> None:
         parsed = parse_coingecko(COIN_JSON)
         self.assertNotIn("btc-usd", parsed)
-        value, as_of = parsed["eth-usd"]
+        value, as_of, _change = parsed["eth-usd"]
         self.assertEqual("2,000", value)
         self.assertIn("UTC", as_of)
 
@@ -104,6 +108,81 @@ class FigureParseTests(unittest.TestCase):
             ["1.1000", "0.8500", "unavailable", "2,000"],
             [figure.value for figure in figures],
         )
+
+    def test_yahoo_chart_keeps_the_price_and_hides_a_failed_symbol(self) -> None:
+        payload = (
+            b'{"chart":{"result":[{"meta":{"regularMarketPrice":100.0,'
+            b'"previousClose":80.0,"regularMarketTime":1763424000}}]}}'
+        )
+        parsed_value, parsed_as_of, parsed_change = parse_yahoo_chart(payload)
+        self.assertEqual("100.00", parsed_value)
+        self.assertIn("UTC", parsed_as_of)
+        self.assertEqual("+25.00%", parsed_change)
+        bare = (
+            b'{"chart":{"result":[{"meta":{"regularMarketPrice":100.0,'
+            b'"regularMarketTime":1763424000}}]}}'
+        )
+        _value, _as_of, missing = parse_yahoo_chart(bare)
+        self.assertEqual("", missing)
+
+        def get(url: str) -> bytes:
+            if "GC%3D" in url:
+                raise OSError("gold down")
+            if "query1.finance.yahoo.com" in url:
+                return payload
+            raise OSError(url)
+
+        figures = fetch_figures(("spx", "ndx", "gold"), get=get)
+        self.assertEqual("100.00", figures[0].value)
+        self.assertEqual("S&P 500", figures[0].label)
+        self.assertEqual("Yahoo Finance", figures[0].source_name)
+        self.assertTrue(figures[0].available)
+        self.assertEqual("100.00", figures[1].value)
+        self.assertFalse(figures[2].available)
+        self.assertEqual("unavailable", figures[2].value)
+
+        email = render_email(_edition(figures=figures))
+        self.assertIn("S&amp;P 500", email)
+        self.assertIn("Nasdaq 100", email)
+        self.assertIn(">Index<", email)
+        self.assertIn("100.00", email)
+        self.assertIn("+25.00%", email)
+        self.assertIn("#3d7a62", email)
+        self.assertNotIn("Gold", email)
+        self.assertNotIn(">Commodity<", email)
+        self.assertNotIn("unavailable", email)
+        self.assertEqual(1, email.count("Yahoo Finance"))
+
+    def test_ecb_history_adds_a_day_change_and_a_missing_one_stays_hidden(self) -> None:
+        history = b"""<?xml version="1.0" encoding="UTF-8"?>
+<gesmes:Envelope xmlns:gesmes="http://www.gesmes.org/xml/2002-08-01"
+  xmlns="http://www.ecb.int/vocabulary/2002-08-01/eurofxref">
+  <Cube><Cube time="2026-11-16"><Cube currency="USD" rate="1.0000"/></Cube>
+  <Cube time="2026-11-17"><Cube currency="USD" rate="1.1000"/></Cube></Cube>
+</gesmes:Envelope>"""
+        day, changes = parse_ecb_changes(history)
+        self.assertEqual("2026-11-17", day)
+        self.assertEqual("+10.00%", changes["USD"])
+
+        def get(url: str) -> bytes:
+            if url == ECB_DAILY_URL:
+                return ECB_XML
+            if url == ECB_HIST_URL:
+                return history
+            raise OSError(url)
+
+        figures = fetch_figures(("eur-usd",), get=get)
+        self.assertEqual("1.1000", figures[0].value)
+        self.assertEqual("+10.00%", figures[0].change)
+        email = render_email(_edition(figures=figures))
+        self.assertIn("+10.00%", email)
+        self.assertIn("#3d7a62", email)
+
+        quiet = fetch_figures(("eur-usd",), get=figure_bytes)
+        self.assertEqual("", quiet[0].change)
+        quiet_email = render_email(_edition(figures=quiet))
+        self.assertNotIn("+10.00%", quiet_email)
+        self.assertNotIn("%", quiet_email.split("1.1000", 1)[1][:40])
 
 
 class FigureBoxTests(unittest.TestCase):

@@ -27,4 +27,4 @@ Demo = "https://berlena.github.io/newsletter-brief/"
 include = ["newsletter_brief*"]
 
 [tool.setuptools.package-data]
-newsletter_brief = ["assets/*.gif"]
+newsletter_brief = ["assets/*.gif", "assets/*.png"]

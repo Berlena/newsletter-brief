@@ -7,7 +7,7 @@ from collections.abc import Callable
 from contextlib import AbstractContextManager
 from email.message import EmailMessage
 
-from newsletter_brief.email_html import BLINK_SRC, mascot_files
+from newsletter_brief.email_html import related_images
 
 class DeliveryError(RuntimeError):
     """Raised when the brief could not be sent. The message does not include secrets."""
@@ -43,18 +43,17 @@ def send_brief(
     message["Subject"] = subject
     message.set_content("Your brief is in the HTML part of this message.")
     message.add_alternative(html, subtype="html")
-    if BLINK_SRC in html:
-        html_part = message.get_body(preferencelist=("html",))
-        if html_part is not None:
-            for cid, path in mascot_files():
-                html_part.add_related(
-                    path.read_bytes(),
-                    maintype="image",
-                    subtype="gif",
-                    cid=f"<{cid}>",
-                    disposition="inline",
-                    filename=path.name,
-                )
+    html_part = message.get_body(preferencelist=("html",))
+    if html_part is not None:
+        for cid, path, subtype in related_images(html):
+            html_part.add_related(
+                path.read_bytes(),
+                maintype="image",
+                subtype=subtype,
+                cid=f"<{cid}>",
+                disposition="inline",
+                filename=path.name,
+            )
     factory = client_factory or _connect
     try:
         with factory(host, port) as smtp:

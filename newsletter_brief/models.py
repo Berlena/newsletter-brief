@@ -90,6 +90,7 @@ class Figure:
     source_url: str
     as_of: str
     available: bool
+    change: str = ""
 
 
 @dataclass(frozen=True, slots=True)
