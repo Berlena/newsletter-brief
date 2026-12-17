@@ -63,6 +63,8 @@ Do not repeat the lead story inside a section. If a story is the lead, leave tha
 If a section would then have no stories, omit the section. When the lead is the only story, sections may be an empty array.
 Each story includes reactions: one short line on how that source responded, or an empty string.
 If an item names a section, use that section name. Do not invent a section.
+When the items include several section names, write one section for each name that has a grounded card.
+Do not drop a named section to keep the brief short. Omit a section only when it would have no cards.
 The title field must match the input title. Story headlines are different: the lead title,
 each card title, and each fact must be a plain, complete statement, not a newsletter teaser.
 Each headline says who did what, and includes the key number if the item has one.

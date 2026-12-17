@@ -12,8 +12,9 @@ from datetime import date
 from html import escape
 from pathlib import Path
 
+from newsletter_brief.figures import quote_kind
 from newsletter_brief.model_mania import ARTIFICIAL_ANALYSIS_URL, LMARENA_URL
-from newsletter_brief.models import Brief, Figure, LumaEvent, ModelRelease, PulseItem, Section, Story
+from newsletter_brief.models import Brief, Figure, ModelRelease, PulseItem, Section, Story
 from newsletter_brief.presentation import (
     DEFAULT_SUBTITLE,
     card_copy,
@@ -54,8 +55,10 @@ _TOPIC = {
 
 BLINK_CID = "gist-mascot-blink"
 WAVE_CID = "gist-mascot-waving"
+MODEL_CID = "model-mania-icon"
 BLINK_SRC = f"cid:{BLINK_CID}"
 WAVE_SRC = f"cid:{WAVE_CID}"
+MODEL_SRC = f"cid:{MODEL_CID}"
 
 _ASSETS = Path(__file__).resolve().parent / "assets"
 _SHEEN = (
@@ -79,6 +82,18 @@ def mascot_files() -> tuple[tuple[str, Path], tuple[str, Path]]:
     )
 
 
+def related_images(html: str) -> tuple[tuple[str, Path, str], ...]:
+    """CID images this HTML actually references. Subtype is gif or png."""
+
+    found: list[tuple[str, Path, str]] = []
+    if BLINK_SRC in html:
+        for cid, path in mascot_files():
+            found.append((cid, path, "gif"))
+    if MODEL_SRC in html:
+        found.append((MODEL_CID, _ASSETS / "model-mania.png", "png"))
+    return tuple(found)
+
+
 _HEAD_CSS = f"""
 @font-face {{ font-family: 'Lena Air'; src: url('https://lenaschaefer.me/fonts/LenaAirStudy-Regular.ttf') format('truetype'); font-weight: 400; }}
 @font-face {{ font-family: 'Lena Air'; src: url('https://lenaschaefer.me/fonts/LenaAirStudy-Medium.ttf') format('truetype'); font-weight: 500; }}
@@ -96,6 +111,9 @@ img, svg {{ border: 0; }}
 [data-ogsb] .gp-soft, [data-ogsc] .gp-soft {{ background-color: {_SOFT} !important; }}
 [data-ogsc] .gp-ink, [data-ogsc] h1, [data-ogsc] p.gp-ink, [data-ogsc] .gp-ink span {{ color: {_INK} !important; }}
 u + .body {{ background-color: {_CANVAS} !important; color: {_INK} !important; }}
+details.gp-fold > summary {{ list-style: none; }}
+details.gp-fold > summary::-webkit-details-marker {{ display: none; }}
+details.gp-fold > summary::marker {{ content: none; }}
 @media (prefers-color-scheme: dark) {{
   :root, html, body {{ color-scheme: light only !important; background-color: {_CANVAS} !important; color: {_INK} !important; }}
   .gp-page {{ background-color: {_CANVAS} !important; color: {_INK} !important; }}
@@ -136,15 +154,52 @@ _ICON = {
         '<circle cx="12" cy="9.5" r="1.6"></circle>'
         '<path d="M9.4 15l-2 3.5 3-1M14.6 15l2 3.5-3-1M12 17.5V21"></path>',
     ),
+    "ai": (
+        "#f3f0fa",
+        "#9b8ec7",
+        '<rect x="6" y="6" width="12" height="12" rx="3"></rect>'
+        '<path d="M9.5 3v3M14.5 3v3M9.5 18v3M14.5 18v3M3 9.5h3M3 14.5h3M18 9.5h3M18 14.5h3"></path>'
+        '<path d="M12 9.3l.8 1.9 1.9.8-1.9.8-.8 1.9-.8-1.9-1.9-.8 1.9-.8z"></path>',
+    ),
+    "fin": (
+        "#edf6f1",
+        "#6ea68e",
+        '<ellipse cx="12" cy="6.5" rx="7" ry="2.8"></ellipse>'
+        '<path d="M5 6.5v5c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8v-5"></path>'
+        '<path d="M5 11.5v5c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8v-5"></path>',
+    ),
+    "vc": (
+        "#fbf3ec",
+        "#d49a6a",
+        '<path d="M12 3c3.2 2.2 4.8 5.4 4.8 9.2L14.6 15H9.4l-2.2-2.8C7.2 8.4 8.8 5.2 12 3z"></path>'
+        '<circle cx="12" cy="9.5" r="1.6"></circle>'
+        '<path d="M9.4 15l-2 3.5 3-1M14.6 15l2 3.5-3-1M12 17.5V21"></path>',
+    ),
+    "mkt": (
+        "#ddeaf0",
+        "#5b9ea5",
+        '<path d="M3 16.5l4.5-5 3.5 3 4-6 2.5 2.5L21 6"></path><path d="M17.5 6H21v3.5"></path>',
+    ),
+    "pulse": (
+        "#f9e4e0",
+        "#d97a68",
+        '<path d="M12 3.5c.6 3.2-.9 4.6-2.4 6.2C8 11.4 6.5 13 6.5 15.6a5.5 5.5 0 0 0 11 0c0-2-.9-3.4-2-4.6'
+        '-.3 1.2-1 2-2 2.4.6-3.4-.2-6.8-1.5-9.9z"></path>',
+    ),
+    "ber": (
+        "#f7e3e8",
+        "#cd7590",
+        '<path d="M4 7.5A1.5 1.5 0 0 1 5.5 6h13A1.5 1.5 0 0 1 20 7.5V10a2 2 0 0 0 0 4v2.5a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 16.5V14a2 2 0 0 0 0-4z"></path>'
+        '<path d="M14.5 6v2M14.5 11v2M14.5 16v2"></path>',
+    ),
 }
 
-_CHIPS = (
-    ("seconds", "30 seconds", "#7c93c3"),
-    ("story", "Big story", "#7c93c3"),
-    ("hits", "Quick hits", "#d97a68"),
-    ("numbers", "Numbers", "#5b9ea5"),
-    ("read", "Worth a read", "#d49a6a"),
-)
+_KIND_BG = {
+    "FX": "#eef2fa",
+    "Crypto": "#f9e4e0",
+    "Index": "#ddeaf0",
+    "Commodity": "#fbf3ec",
+}
 
 
 def _paint(bg: str) -> str:
@@ -286,7 +341,7 @@ _KNOWN_TOPIC = {
     "markets & big tech": "Markets",
     "models": "Models",
     "model mania": "Models",
-    "politics": "Pulse",
+    "politics": "Politics",
     "weekend": "Berlin",
     "berlin": "Berlin",
     "pulse": "Pulse",
@@ -334,7 +389,15 @@ def _icon(kind: str) -> str:
     )
 
 
-def _card_head(kind: str, title: str, tag: str = "", tag_bg: str = "") -> str:
+def _card_head(
+    kind: str,
+    title: str,
+    tag: str = "",
+    tag_bg: str = "",
+    *,
+    anchor: str = "",
+    icon_html: str = "",
+) -> str:
     tag_cell = ""
     if tag:
         tag_cell = _td(
@@ -344,18 +407,20 @@ def _card_head(kind: str, title: str, tag: str = "", tag_bg: str = "") -> str:
             valign="middle",
             style="vertical-align:middle;text-align:right;padding:0 0 0 8px;",
         )
+    mark = icon_html or _icon(kind)
+    ident = anchor or kind
     row = _tr(
         _CARD,
         _td(
             _CARD,
-            _icon(kind),
+            mark,
             width="30",
             valign="middle",
             style="width:30px;vertical-align:middle;padding:0 8px 0 0;",
         )
         + _td(
             _CARD,
-            f'<span id="{kind}" style="font-family:{_FONT};font-size:20px;line-height:1.2;'
+            f'<span id="{escape(ident)}" style="font-family:{_FONT};font-size:20px;line-height:1.2;'
             f"font-weight:500;letter-spacing:-.02em;color:{_INK};white-space:nowrap;\">"
             f"{escape(title)}</span>",
             valign="middle",
@@ -445,12 +510,10 @@ def _spacer(height: int, side: str = "20px") -> str:
     )
 
 
-def _band(present: list[str]) -> str:
+def _band(chips_in: list[tuple[str, str]]) -> str:
     chips = []
     first = True
-    for key, label, dot in _CHIPS:
-        if key not in present:
-            continue
+    for label, dot in chips_in:
         weight = "500" if first else "400"
         color = _INK if first else _INK2
         fill = f"background:{_CARD};" if first else ""
@@ -684,22 +747,8 @@ def _hit(tag: str, tag_bg: str, title_html: str, body: str, meta: str, extra_tag
     return "".join(parts)
 
 
-def _story_hit(section: str, index: int, story: Story) -> str:
-    label, background, _accent = _topic(section, index)
-    copy = card_copy(story)
-    body = copy.summary
-    why = _fresh(copy.why_it_matters, copy.summary)
-    if why:
-        body = f"{body} {why}" if body else why
-    title = _p(
-        _link(story.source_url, story.title, ink=False, size="17px", weight="500"),
-        f"font-size:17px;line-height:1.34;font-weight:500;letter-spacing:-.02em;color:{_INK};",
-    )
-    return _hit(label, background, title, body, story.source_label)
-
-
 def _model_hit(release: ModelRelease) -> str:
-    label, background, accent = _TOPIC["mod"]
+    _label, background, accent = _TOPIC["mod"]
     kind = "Open weights" if release.open_weights else "API"
     kind_bg = _TOPIC["fin"][1] if release.open_weights else background
     take = ""
@@ -725,40 +774,12 @@ def _model_hit(release: ModelRelease) -> str:
         f"font-size:15.5px;line-height:1.35;font-weight:500;color:{_INK};",
     )
     meta = " · ".join(bits)
-    block = _hit(label, background, title, "", "", _chip(kind, kind_bg))
+    block = _hit(kind, kind_bg, title, "", "")
     if meta:
         block += _gap(4) + _meta(meta)
     if take:
         block += _gap(5) + _p(take, f"font-size:14.5px;line-height:1.55;color:{_INK2};")
     return block
-
-
-def _pulse_hit(item: PulseItem) -> str:
-    label, background, _accent = _TOPIC["pulse"]
-    source = "HN" if item.source.casefold() == "hacker news" else item.source
-    bits = [source]
-    if item.points:
-        unit = "point" if item.points == 1 else "points"
-        bits.append(f"{item.points} {unit}")
-    if item.comments:
-        unit = "comment" if item.comments == 1 else "comments"
-        bits.append(f"{item.comments} {unit}")
-    title = _p(
-        _link(item.url, item.title, ink=False, size="15.5px", weight="500"),
-        f"font-size:15.5px;line-height:1.4;font-weight:500;color:{_INK};",
-    )
-    return _hit(label, background, title, "", " · ".join(bits))
-
-
-def _berlin_hit(event: LumaEvent) -> str:
-    label, background, _accent = _TOPIC["ber"]
-    title = _p(
-        _link(event.url, event.title, ink=False, size="17px", weight="500"),
-        f"font-size:17px;line-height:1.34;font-weight:500;letter-spacing:-.02em;color:{_INK};",
-    )
-    detail = " · ".join(part for part in (event.when, event.category) if part)
-    meta = " ".join(part for part in (str(event.day), event.month) if part)
-    return _hit(label, background, title, detail, meta)
 
 
 def _compare_line() -> str:
@@ -771,57 +792,231 @@ def _compare_line() -> str:
     )
 
 
-def _join_hits(blocks: list[str], *, compare: bool = False) -> str:
-    if not blocks:
-        return ""
-    chunks = [_card_head("hits", "Quick hits")]
+def _model_mark() -> str:
+    image = (
+        f'<img alt="" height="16" width="16" src="{escape(MODEL_SRC, quote=True)}" '
+        f'style="display:inline-block;vertical-align:middle;width:16px;height:16px;border:0;">'
+    )
+    return (
+        f'<span style="display:inline-block;width:30px;height:30px;border-radius:9px;'
+        f"background:#e3e5f6;background-color:#e3e5f6;{_ICON_SHEEN}"
+        f'text-align:center;line-height:28px;vertical-align:middle;">{image}</span>'
+    )
+
+
+def _join_blocks(blocks: list[str]) -> str:
+    chunks: list[str] = []
     for index, block in enumerate(blocks):
         if index:
             chunks.append(_gap(16) + _rule() + _gap(16))
         chunks.append(block)
-    if compare:
-        chunks.append(_gap(16) + _compare_line())
+    return "".join(chunks)
+
+
+def _fold_card(
+    anchor: str,
+    title: str,
+    body: str,
+    *,
+    icon: str,
+    tag: str = "",
+    tag_bg: str = "",
+    icon_html: str = "",
+) -> str:
+    """Topic card. The summary is the title only, so opening it does not repeat the body."""
+
+    if not body.strip():
+        return ""
+    head = _card_head(icon, title, tag, tag_bg, anchor=anchor, icon_html=icon_html)
+    summary = f'<summary style="list-style:none;display:block;cursor:pointer;">{head}</summary>'
+    details = f'<details class="gp-fold" style="margin:0;">{summary}{body}</details>'
     return _pad_card(
         _table(
             _CARD,
-            _tr(_CARD, _td(_CARD, "".join(chunks), style=f"padding:0 18px 16px 18px;font-family:{_FONT};color:{_INK};")),
+            _tr(
+                _CARD,
+                _td(_CARD, details, style=f"padding:0 18px 16px 18px;font-family:{_FONT};color:{_INK};"),
+            ),
             css="gp-card",
             extra=f"max-width:560px;border:1px solid {_LINE};border-radius:18px;",
         )
     )
 
 
-def _quick(brief: Brief, *, demo: bool) -> str:
-    blocks: list[str] = []
+def _header_tag(title: str, index: int) -> tuple[str, str]:
+    label, background, _accent = _topic(title, index)
+    if label.casefold() == " ".join(title.casefold().split()):
+        return "", ""
+    folded = title.casefold()
+    if label.casefold() not in folded:
+        return "", ""
+    return label, background
+
+
+def _accent_for(name: str, index: int) -> str:
+    theme = _theme_for(name, index)
+    _label, _background, accent = _TOPIC.get(theme, _TOPIC["ai"])
+    return accent
+
+
+def _story_body(story: Story) -> str:
+    copy = card_copy(story)
+    body = copy.summary
+    why = _fresh(copy.why_it_matters, copy.summary)
+    if why:
+        body = f"{body} {why}" if body else why
+    title = _p(
+        _link(story.source_url, story.title, ink=False, size="17px", weight="500"),
+        f"font-size:17px;line-height:1.34;font-weight:500;letter-spacing:-.02em;color:{_INK};",
+    )
+    parts = [title]
+    if body:
+        parts.append(_gap(6) + _p(emphasize(body), f"font-size:14.5px;line-height:1.6;color:{_INK2};"))
+    if story.source_label:
+        parts.append(_gap(7) + _meta(story.source_label))
+    return "".join(parts)
+
+
+def _pulse_title(items: tuple[PulseItem, ...]) -> str:
+    sources = {item.source.casefold() for item in items}
+    reddit = any("reddit" in source for source in sources)
+    hn = any("hacker" in source for source in sources)
+    if reddit and hn:
+        return "HN & Reddit"
+    if reddit:
+        return "Hot on Reddit"
+    if hn:
+        return "Hacker News"
+    return "Pulse"
+
+
+def _topic_cards(brief: Brief, *, demo: bool) -> list[tuple[str, str, str, str]]:
+    """Collapsible topic cards in section order. Empty sections are skipped.
+
+    Each item is (anchor, title, accent, html).
+    """
+
+    cards: list[tuple[str, str, str, str]] = []
+    model_placed = False
     for index, section in enumerate(brief.sections):
         if _long_read(section.name):
             continue
-        for story in section.stories:
-            if _same_card(story, brief.lead_story):
-                continue
-            blocks.append(_story_hit(section.name, index, story))
-    compare = bool(brief.model_releases)
-    for release in brief.model_releases:
-        blocks.append(_model_hit(release))
-    if not demo:
-        for item in brief.pulse:
-            blocks.append(_pulse_hit(item))
-        for event in brief.luma_events:
-            blocks.append(_berlin_hit(event))
-    return _join_hits(blocks, compare=compare)
+        stories = [story for story in section.stories if not _same_card(story, brief.lead_story)]
+        if not stories:
+            continue
+        theme = _theme_for(section.name, index)
+        icon = theme if theme in _ICON else "ai"
+        icon_html = _model_mark() if theme == "mod" else ""
+        tag, tag_bg = _header_tag(section.name, index)
+        anchor = f"sec-{index}"
+        html = _fold_card(
+            anchor,
+            section.name,
+            _join_blocks([_story_body(story) for story in stories]),
+            icon=icon,
+            tag=tag,
+            tag_bg=tag_bg,
+            icon_html=icon_html,
+        )
+        cards.append((anchor, section.name, _accent_for(section.name, index), html))
+        if theme == "ai" and brief.model_releases and not model_placed:
+            cards.append(_model_card(brief))
+            model_placed = True
+    if brief.model_releases and not model_placed:
+        cards.insert(0, _model_card(brief))
+        model_placed = True
+    if not demo and brief.luma_events:
+        cards.append(_berlin_card(brief))
+    longer = _worth(brief.sections, brief.lead_story)
+    if longer:
+        cards.append(("read", "Worth a read", "#d49a6a", longer))
+    if not demo and brief.pulse:
+        cards.append(_pulse_card(brief))
+    return [(anchor, title, accent, html) for anchor, title, accent, html in cards]
+
+
+def _model_card(brief: Brief) -> tuple[str, str, str, str]:
+    blocks = [_model_hit(release) for release in brief.model_releases]
+    blocks.append(_compare_line())
+    html = _fold_card(
+        "models",
+        "Model Mania",
+        _join_blocks(blocks),
+        icon="ai",
+        tag="Models",
+        tag_bg=_TOPIC["mod"][1],
+        icon_html=_model_mark(),
+    )
+    return ("models", "Model Mania", _TOPIC["mod"][2], html)
+
+
+def _berlin_card(brief: Brief) -> tuple[str, str, str, str]:
+    blocks = []
+    for event in brief.luma_events:
+        title = _p(
+            _link(event.url, event.title, ink=False, size="17px", weight="500"),
+            f"font-size:17px;line-height:1.34;font-weight:500;letter-spacing:-.02em;color:{_INK};",
+        )
+        detail = " · ".join(part for part in (event.when, event.category) if part)
+        meta = " ".join(part for part in (str(event.day), event.month) if part)
+        blocks.append(_story_bits(title, detail, meta))
+    html = _fold_card("berlin", "What's on Berlin", _join_blocks(blocks), icon="ber")
+    return ("berlin", "What's on Berlin", _TOPIC["ber"][2], html)
+
+
+def _pulse_card(brief: Brief) -> tuple[str, str, str, str]:
+    title = _pulse_title(brief.pulse)
+    blocks = []
+    for item in brief.pulse:
+        source = "HN" if item.source.casefold() == "hacker news" else item.source
+        bits = [source]
+        if item.points:
+            unit = "point" if item.points == 1 else "points"
+            bits.append(f"{item.points} {unit}")
+        if item.comments:
+            unit = "comment" if item.comments == 1 else "comments"
+            bits.append(f"{item.comments} {unit}")
+        heading = _p(
+            _link(item.url, item.title, ink=False, size="15.5px", weight="500"),
+            f"font-size:15.5px;line-height:1.4;font-weight:500;color:{_INK};",
+        )
+        blocks.append(_story_bits(heading, "", " · ".join(bits)))
+    html = _fold_card("pulse", title, _join_blocks(blocks), icon="pulse")
+    return ("pulse", title, _TOPIC["pulse"][2], html)
+
+
+def _story_bits(title_html: str, body: str, meta: str) -> str:
+    parts = [title_html]
+    if body:
+        parts.append(_gap(6) + _p(emphasize(body), f"font-size:14.5px;line-height:1.6;color:{_INK2};"))
+    if meta:
+        parts.append(_gap(7) + _meta(meta))
+    return "".join(parts)
 
 
 def _figure_bits(figure: Figure) -> tuple[str, str]:
+    kind = quote_kind(figure.figure_id)
     if figure.figure_id.startswith("eur-") and "-" in figure.figure_id:
-        return "EUR / " + figure.figure_id.split("-", 1)[1].upper(), "FX"
+        return "EUR / " + figure.figure_id.split("-", 1)[1].upper(), kind or "FX"
     if figure.figure_id == "btc-usd":
         return "Bitcoin", "Crypto"
     if figure.figure_id == "eth-usd":
         return "Ether", "Crypto"
-    return figure.label, ""
+    return figure.label, kind
+
+
+def _shown_figures(figures: tuple[Figure, ...] | list[Figure]) -> tuple[Figure, ...]:
+    """Drop a quote that failed. The row is omitted rather than marked unavailable."""
+
+    return tuple(
+        figure
+        for figure in figures
+        if figure.available and figure.value.strip().casefold() != "unavailable"
+    )
 
 
 def _numbers(figures: tuple[Figure, ...], note: str) -> str:
+    figures = _shown_figures(figures)
     if not figures:
         return ""
     rows = []
@@ -829,10 +1024,7 @@ def _numbers(figures: tuple[Figure, ...], note: str) -> str:
         label, kind = _figure_bits(figure)
         small = ""
         if kind:
-            small = (
-                f'<small style="font-family:{_MONO};font-size:10.5px;color:{_INK3};'
-                f'letter-spacing:.04em;margin-left:8px;">{escape(kind)}</small>'
-            )
+            small = "&nbsp;" + _chip(kind, _KIND_BG.get(kind, _SOFT))
         border = f"border-top:1px solid {_HAIR};" if index else ""
         rows.append(
             _tr(
@@ -910,19 +1102,7 @@ def _worth(sections: tuple[Section, ...], lead: Story) -> str:
             )
     if not rows:
         return ""
-    chunks = [_card_head("read", "Worth a read")]
-    for index, row in enumerate(rows):
-        if index:
-            chunks.append(_gap(16) + _rule() + _gap(16))
-        chunks.append(row)
-    return _pad_card(
-        _table(
-            _CARD,
-            _tr(_CARD, _td(_CARD, "".join(chunks), style=f"padding:0 18px 16px 18px;font-family:{_FONT};color:{_INK};")),
-            css="gp-card",
-            extra=f"max-width:560px;border:1px solid {_LINE};border-radius:18px;",
-        )
-    )
+    return _fold_card("read", "Worth a read", _join_blocks(rows), icon="read")
 
 
 def _footer(brief: Brief, wave_src: str) -> str:
@@ -979,33 +1159,29 @@ def render_email(
     figures = _EXAMPLE_FIGURES if demo else brief.figures
     figure_note = "Example figures, not a live price." if demo else ""
     takeaways = _takeaways(brief)
-    hits = _quick(brief, demo=demo)
     numbers = _numbers(figures, figure_note)
-    longer = _worth(brief.sections, brief.lead_story)
-    present = ["story"]
+    topics = _topic_cards(brief, demo=demo)
+    chips: list[tuple[str, str]] = []
     if takeaways:
-        present.append("seconds")
-    if hits:
-        present.append("hits")
+        chips.append(("30 seconds", "#7c93c3"))
+    chips.append(("Big story", "#7c93c3"))
     if numbers:
-        present.append("numbers")
-    if longer:
-        present.append("read")
+        chips.append(("Numbers", "#5b9ea5"))
+    for _anchor, title, accent, _html in topics:
+        chips.append((title, accent))
     blocks = [
         _masthead(brief, subtitle, blink_src),
-        _band(present),
+        _band(chips),
         _spacer(18),
     ]
     ordered = []
     if takeaways:
         ordered.append(_thirty(takeaways))
     ordered.append(_big(brief))
-    if hits:
-        ordered.append(hits)
     if numbers:
         ordered.append(numbers)
-    if longer:
-        ordered.append(longer)
+    for _anchor, _title, _accent, html in topics:
+        ordered.append(html)
     for index, block in enumerate(ordered):
         if index:
             blocks.append(_spacer(18))

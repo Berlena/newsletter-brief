@@ -19,6 +19,7 @@ from newsletter_brief.inbox import (
     default_head,
     read_eml_directory,
     read_imap,
+    trim_to_budget,
 )
 from newsletter_brief.luma import events_from_email, events_from_text
 from newsletter_brief.mailer import send_brief
@@ -480,13 +481,4 @@ def _luma_events(
 
 
 def _trim_total(items: list[NewsletterItem], max_total_chars: int) -> tuple[list[NewsletterItem], bool]:
-    kept: list[NewsletterItem] = []
-    used = 0
-    trimmed = False
-    for item in items:
-        if len(kept) >= 40 or used + len(item.excerpt) > max_total_chars:
-            trimmed = True
-            break
-        used += len(item.excerpt)
-        kept.append(item)
-    return kept, trimmed
+    return trim_to_budget(items, max_total_chars)

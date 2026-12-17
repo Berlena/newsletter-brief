@@ -81,28 +81,31 @@ def _gmail(html: str) -> str:
 class MarketsFallbackTests(unittest.TestCase):
     def test_email_markets_is_one_visible_column_without_a_toggle(self) -> None:
         html = render_email(_brief())
-        self.assertNotIn("<details", html.casefold())
-        self.assertNotIn("<summary", html.casefold())
         self.assertNotIn("markets-compact", html)
         self.assertNotIn("markets-full", html)
         self.assertNotIn('width="50%"', html)
         self.assertIn(">Numbers<", html)
         self.assertEqual(1, html.count(">Markets<"))
-        self.assertIn("EUR / USD", html)
-        self.assertIn("1.1000", html)
-        self.assertIn("Bitcoin", html)
-        self.assertIn("unavailable", html)
+        numbers = html.split('id="numbers"', 1)[1].split("<details", 1)[0]
+        self.assertNotIn("<summary", numbers)
+        self.assertIn("EUR / USD", numbers)
+        self.assertIn("1.1000", numbers)
+        self.assertIn(">FX<", numbers)
+        self.assertNotIn("Bitcoin", numbers)
+        self.assertNotIn("unavailable", numbers)
         self.assertNotIn("EUR/USD 1.1000", html)
         self.assertNotIn("Markets ·", html)
-        source = "ECB · 2026-11-17 · CoinGecko · not fetched"
+        source = "ECB · 2026-11-17"
         self.assertEqual(1, html.count(source))
+        self.assertNotIn("CoinGecko", html)
+        self.assertNotIn("not fetched", html)
         self.assertNotIn("ECB reference rate", html)
         self.assertNotIn("Show the figures", html)
 
         stripped = _gmail(html)
         self.assertIn("EUR / USD", stripped)
         self.assertIn("1.1000", stripped)
-        self.assertIn("Bitcoin", stripped)
+        self.assertNotIn("Bitcoin", stripped)
         self.assertIn(source, stripped)
         markets = stripped.split('id="numbers"', 1)[1]
         self.assertNotIn("display:none", markets)
@@ -124,7 +127,7 @@ class MarketsFallbackTests(unittest.TestCase):
         self.assertNotIn("Not written by the summary.", email)
         self.assertNotIn("Fetched on their own.", email)
         self.assertIn("ECB · 2026-11-17", email)
-        self.assertIn("CoinGecko · not fetched", email)
+        self.assertNotIn("CoinGecko · not fetched", email)
 
 
 class ManySectionTests(unittest.TestCase):
@@ -136,13 +139,19 @@ class ManySectionTests(unittest.TestCase):
         self.assertEqual(sorted(positions), positions)
         self.assertIn(">30 seconds<", email)
         self.assertIn(">Big story<", email)
-        self.assertIn(">Quick hits<", email)
         self.assertIn(">Numbers<", email)
+        self.assertIn(">Politics<", email)
         self.assertIn(">Worth a read<", email)
-        self.assertLess(email.index('id="hits"'), email.index(">AI<"))
-        self.assertLess(email.index('id="numbers"'), email.index('id="read"'))
+        self.assertNotIn(">Quick hits<", email)
+        self.assertIn("<details", email)
+        self.assertLess(email.index('id="numbers"'), email.index('id="sec-0"'))
+        self.assertLess(email.index('id="sec-0"'), email.index('id="read"'))
         self.assertLess(email.index('id="read"'), email.index(">Read Longer<"))
         self.assertLess(email.index(">AI<"), email.index('id="read"'))
+        opened = email.split("<details", 1)[0]
+        self.assertIn('id="seconds"', opened)
+        self.assertIn('id="story"', opened)
+        self.assertIn('id="numbers"', opened)
         self.assertNotIn(">1.<", email)
         self.assertIn("Lena Air", email)
         self.assertIn('bgcolor="#f7f8fa"', email)
@@ -247,7 +256,8 @@ class QuietDayEmailTests(unittest.TestCase):
         self.assertNotIn("Today's through-line", shown)
         self.assertEqual(1, shown.count("Two letters share a thread."))
         self.assertIn(">City<", shown)
-        self.assertIn(">Quick hits<", shown)
+        self.assertNotIn(">Quick hits<", shown)
+        self.assertIn("<details", shown)
 
     def test_assembly_caps_one_story_and_drops_the_repeated_card(self) -> None:
         story = _story("One letter fills the morning")

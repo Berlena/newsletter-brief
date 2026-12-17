@@ -15,7 +15,10 @@ class ConfigTests(unittest.TestCase):
         self.assertEqual(24, config.mailbox.hours)
         self.assertEqual(993, config.mailbox.port)
         self.assertEqual("you@example.com", config.mailbox.user)
-        self.assertEqual(("eur-usd", "eur-gbp", "btc-usd", "eth-usd"), config.figures)
+        self.assertEqual(
+            ("eur-usd", "eur-gbp", "gold", "spx", "ndx", "dji", "dax", "stoxx50", "btc-usd", "eth-usd"),
+            config.figures,
+        )
         self.assertFalse(config.delivery.enabled)
         self.assertEqual(("city services", "climate"), config.topics)
         self.assertTrue(str(config.output_path).endswith("output/brief.html"))
