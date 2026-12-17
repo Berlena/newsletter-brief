@@ -34,6 +34,9 @@ _CARD = "#ffffff"
 _INK = "#232730"
 _INK2 = "#555c6b"
 _INK3 = "#6f7685"
+_UP = "#3d7a62"
+_DOWN = "#b55252"
+_WORDMARK = "the gist"
 _LINE = "#eaecef"
 _HAIR = "#f0f1f4"
 _BAND = "#eef2fa"
@@ -114,6 +117,8 @@ u + .body {{ background-color: {_CANVAS} !important; color: {_INK} !important; }
 details.gp-fold > summary {{ list-style: none; }}
 details.gp-fold > summary::-webkit-details-marker {{ display: none; }}
 details.gp-fold > summary::marker {{ content: none; }}
+.gp-chev {{ display: inline-block !important; }}
+details.gp-fold[open] > summary .gp-chev {{ transform: rotate(-135deg) !important; }}
 @media (prefers-color-scheme: dark) {{
   :root, html, body {{ color-scheme: light only !important; background-color: {_CANVAS} !important; color: {_INK} !important; }}
   .gp-page {{ background-color: {_CANVAS} !important; color: {_INK} !important; }}
@@ -150,9 +155,7 @@ _ICON = {
     "read": (
         "#fbf3ec",
         "#d49a6a",
-        '<path d="M12 3c3.2 2.2 4.8 5.4 4.8 9.2L14.6 15H9.4l-2.2-2.8C7.2 8.4 8.8 5.2 12 3z"></path>'
-        '<circle cx="12" cy="9.5" r="1.6"></circle>'
-        '<path d="M9.4 15l-2 3.5 3-1M14.6 15l2 3.5-3-1M12 17.5V21"></path>',
+        '<path d="M7 4.5h10a1 1 0 0 1 1 1V20l-6-3.2L6 20V5.5a1 1 0 0 1 1-1z"></path>',
     ),
     "ai": (
         "#f3f0fa",
@@ -171,9 +174,18 @@ _ICON = {
     "vc": (
         "#fbf3ec",
         "#d49a6a",
-        '<path d="M12 3c3.2 2.2 4.8 5.4 4.8 9.2L14.6 15H9.4l-2.2-2.8C7.2 8.4 8.8 5.2 12 3z"></path>'
-        '<circle cx="12" cy="9.5" r="1.6"></circle>'
-        '<path d="M9.4 15l-2 3.5 3-1M14.6 15l2 3.5-3-1M12 17.5V21"></path>',
+        '<path d="M12 4a8 8 0 1 0 8 8h-8z"></path><path d="M12 12V4"></path>',
+    ),
+    "pol": (
+        "#e8eef6",
+        "#6d84ad",
+        '<path d="M4 10h16M12 4l8 6H4z"></path>'
+        '<path d="M6 10v7M10 10v7M14 10v7M18 10v7M3 17h18"></path>',
+    ),
+    "chat": (
+        "#fdeee8",
+        "#d97a68",
+        '<path d="M6 6h12a2 2 0 0 1 2 2v6.5a2 2 0 0 1-2 2H11l-3.5 3v-3H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"></path>',
     ),
     "mkt": (
         "#ddeaf0",
@@ -397,6 +409,8 @@ def _card_head(
     *,
     anchor: str = "",
     icon_html: str = "",
+    compact: bool = False,
+    trailing: str = "",
 ) -> str:
     tag_cell = ""
     if tag:
@@ -407,8 +421,18 @@ def _card_head(
             valign="middle",
             style="vertical-align:middle;text-align:right;padding:0 0 0 8px;",
         )
+    trail = ""
+    if trailing:
+        trail = _td(
+            _CARD,
+            trailing,
+            align="right",
+            valign="middle",
+            style="vertical-align:middle;text-align:right;padding:0 0 0 8px;white-space:nowrap;",
+        )
     mark = icon_html or _icon(kind)
     ident = anchor or kind
+    size = "18px" if compact else "20px"
     row = _tr(
         _CARD,
         _td(
@@ -420,16 +444,18 @@ def _card_head(
         )
         + _td(
             _CARD,
-            f'<span id="{escape(ident)}" style="font-family:{_FONT};font-size:20px;line-height:1.2;'
+            f'<span id="{escape(ident)}" style="font-family:{_FONT};font-size:{size};line-height:1.2;'
             f"font-weight:500;letter-spacing:-.02em;color:{_INK};white-space:nowrap;\">"
             f"{escape(title)}</span>",
             valign="middle",
             style="vertical-align:middle;padding:0;white-space:nowrap;",
         )
-        + tag_cell,
+        + tag_cell
+        + trail,
     )
+    pad = "11px 0" if compact else "16px 0 14px"
     return (
-        '<div style="padding:16px 0 14px;">'
+        f'<div style="padding:{pad};">'
         + _table(_CARD, row)
         + "</div>"
     )
@@ -588,7 +614,7 @@ def _masthead(brief: Brief, subtitle: str, blink_src: str) -> str:
             + _td(
                 _CANVAS,
                 _p(
-                    escape(brief.title),
+                    escape(_WORDMARK),
                     f"font-size:42px;line-height:.98;font-weight:500;letter-spacing:-.04em;color:{_INK};"
                     "white-space:nowrap;",
                 ),
@@ -813,29 +839,68 @@ def _join_blocks(blocks: list[str]) -> str:
     return "".join(chunks)
 
 
+def _count_label(count: int, noun: str) -> str:
+    plural = {"story": "stories"}.get(noun, f"{noun}s")
+    word = noun if count == 1 else plural
+    return f"{count} {word}"
+
+
+def _chevron() -> str:
+    """CSS shape, hidden unless the client keeps the style block. Gmail drops that block."""
+
+    return (
+        '<span class="gp-chev" aria-hidden="true" style="display:none;width:7px;height:7px;'
+        "margin-left:8px;border-right:1.5px solid #6f7685;border-bottom:1.5px solid #6f7685;"
+        'transform:rotate(45deg);vertical-align:middle;"></span>'
+    )
+
+
+def _summary_meta(count: str) -> str:
+    label = (
+        f'<span style="font-family:{_FONT};font-size:12px;line-height:1.2;color:{_INK3};'
+        f'white-space:nowrap;vertical-align:middle;">{escape(count)}</span>'
+        if count
+        else ""
+    )
+    return label + _chevron()
+
+
 def _fold_card(
     anchor: str,
     title: str,
     body: str,
     *,
     icon: str,
+    count: str,
     tag: str = "",
     tag_bg: str = "",
     icon_html: str = "",
 ) -> str:
-    """Topic card. The summary is the title only, so opening it does not repeat the body."""
+    """Topic card. The summary is the title and a count, never the story text."""
 
     if not body.strip():
         return ""
-    head = _card_head(icon, title, tag, tag_bg, anchor=anchor, icon_html=icon_html)
+    if len(title) > 16:
+        tag = ""
+    head = _card_head(
+        icon,
+        title,
+        tag,
+        tag_bg,
+        anchor=anchor,
+        icon_html=icon_html,
+        compact=True,
+        trailing=_summary_meta(count),
+    )
     summary = f'<summary style="list-style:none;display:block;cursor:pointer;">{head}</summary>'
-    details = f'<details class="gp-fold" style="margin:0;">{summary}{body}</details>'
+    story = f'<div style="padding:2px 0 14px;">{body}</div>'
+    details = f'<details class="gp-fold" style="margin:0;">{summary}{story}</details>'
     return _pad_card(
         _table(
             _CARD,
             _tr(
                 _CARD,
-                _td(_CARD, details, style=f"padding:0 18px 16px 18px;font-family:{_FONT};color:{_INK};"),
+                _td(_CARD, details, style=f"padding:0 16px;font-family:{_FONT};color:{_INK};"),
             ),
             css="gp-card",
             extra=f"max-width:560px;border:1px solid {_LINE};border-radius:18px;",
@@ -845,12 +910,23 @@ def _fold_card(
 
 def _header_tag(title: str, index: int) -> tuple[str, str]:
     label, background, _accent = _topic(title, index)
+    if len(title) > 16:
+        return "", ""
     if label.casefold() == " ".join(title.casefold().split()):
         return "", ""
     folded = title.casefold()
     if label.casefold() not in folded:
         return "", ""
     return label, background
+
+
+def _section_icon(name: str, theme: str) -> str:
+    folded = " ".join(name.casefold().split())
+    if "politic" in folded:
+        return "pol"
+    if theme in _ICON:
+        return theme
+    return "ai"
 
 
 def _accent_for(name: str, index: int) -> str:
@@ -905,7 +981,7 @@ def _topic_cards(brief: Brief, *, demo: bool) -> list[tuple[str, str, str, str]]
         if not stories:
             continue
         theme = _theme_for(section.name, index)
-        icon = theme if theme in _ICON else "ai"
+        icon = _section_icon(section.name, theme)
         icon_html = _model_mark() if theme == "mod" else ""
         tag, tag_bg = _header_tag(section.name, index)
         anchor = f"sec-{index}"
@@ -914,6 +990,7 @@ def _topic_cards(brief: Brief, *, demo: bool) -> list[tuple[str, str, str, str]]
             section.name,
             _join_blocks([_story_body(story) for story in stories]),
             icon=icon,
+            count=_count_label(len(stories), "story"),
             tag=tag,
             tag_bg=tag_bg,
             icon_html=icon_html,
@@ -943,8 +1020,7 @@ def _model_card(brief: Brief) -> tuple[str, str, str, str]:
         "Model Mania",
         _join_blocks(blocks),
         icon="ai",
-        tag="Models",
-        tag_bg=_TOPIC["mod"][1],
+        count=_count_label(len(brief.model_releases), "model"),
         icon_html=_model_mark(),
     )
     return ("models", "Model Mania", _TOPIC["mod"][2], html)
@@ -960,7 +1036,13 @@ def _berlin_card(brief: Brief) -> tuple[str, str, str, str]:
         detail = " · ".join(part for part in (event.when, event.category) if part)
         meta = " ".join(part for part in (str(event.day), event.month) if part)
         blocks.append(_story_bits(title, detail, meta))
-    html = _fold_card("berlin", "What's on Berlin", _join_blocks(blocks), icon="ber")
+    html = _fold_card(
+        "berlin",
+        "What's on Berlin",
+        _join_blocks(blocks),
+        icon="ber",
+        count=_count_label(len(brief.luma_events), "event"),
+    )
     return ("berlin", "What's on Berlin", _TOPIC["ber"][2], html)
 
 
@@ -981,7 +1063,13 @@ def _pulse_card(brief: Brief) -> tuple[str, str, str, str]:
             f"font-size:15.5px;line-height:1.4;font-weight:500;color:{_INK};",
         )
         blocks.append(_story_bits(heading, "", " · ".join(bits)))
-    html = _fold_card("pulse", title, _join_blocks(blocks), icon="pulse")
+    html = _fold_card(
+        "pulse",
+        title,
+        _join_blocks(blocks),
+        icon="chat",
+        count=_count_label(len(brief.pulse), "story"),
+    )
     return ("pulse", title, _TOPIC["pulse"][2], html)
 
 
@@ -1015,6 +1103,22 @@ def _shown_figures(figures: tuple[Figure, ...] | list[Figure]) -> tuple[Figure, 
     )
 
 
+def _change_html(change: str) -> str:
+    text = " ".join(change.split())
+    if not text or "%" not in text:
+        return ""
+    if text.startswith("-"):
+        color = _DOWN
+    elif text.startswith("+") and not text.startswith("+0.00"):
+        color = _UP
+    else:
+        color = _INK3
+    return (
+        f' <span style="font-family:{_MONO};font-size:12px;font-weight:500;color:{color};'
+        f'font-variant-numeric:tabular-nums;white-space:nowrap;">{escape(text)}</span>'
+    )
+
+
 def _numbers(figures: tuple[Figure, ...], note: str) -> str:
     figures = _shown_figures(figures)
     if not figures:
@@ -1036,7 +1140,7 @@ def _numbers(figures: tuple[Figure, ...], note: str) -> str:
                 )
                 + _td(
                     _CARD,
-                    escape(figure.value),
+                    escape(figure.value) + _change_html(figure.change),
                     align="right",
                     style=(
                         f"padding:12px 18px;text-align:right;font-family:{_MONO};font-size:14px;"
@@ -1102,7 +1206,13 @@ def _worth(sections: tuple[Section, ...], lead: Story) -> str:
             )
     if not rows:
         return ""
-    return _fold_card("read", "Worth a read", _join_blocks(rows), icon="read")
+    return _fold_card(
+        "read",
+        "Worth a read",
+        _join_blocks(rows),
+        icon="read",
+        count=_count_label(len(rows), "story"),
+    )
 
 
 def _footer(brief: Brief, wave_src: str) -> str:
@@ -1124,7 +1234,7 @@ def _footer(brief: Brief, wave_src: str) -> str:
                     f"font-size:18px;font-weight:500;letter-spacing:-.02em;color:{_INK};",
                 )
                 + _p(
-                    escape(f"{brief.title} · {_date_label(brief.edition_date)}"),
+                    escape(f"{_WORDMARK} · {_date_label(brief.edition_date)}"),
                     f"font-family:{_MONO};font-size:11.5px;color:{_INK3};",
                 ),
                 valign="middle",
@@ -1198,7 +1308,7 @@ def render_email(
         '  <meta http-equiv="X-UA-Compatible" content="IE=edge">\n'
         '  <meta name="color-scheme" content="light only">\n'
         '  <meta name="supported-color-schemes" content="light">\n'
-        f"  <title>{escape(brief.title)}</title>\n"
+        f"  <title>{escape(_WORDMARK)}</title>\n"
         f"  <style type=\"text/css\">{_HEAD_CSS}</style>\n"
         "</head>\n"
         f'<body bgcolor="{_CANVAS}" class="body" style="margin:0;padding:0;background:{_CANVAS};'

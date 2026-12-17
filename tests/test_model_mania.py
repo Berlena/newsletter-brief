@@ -396,7 +396,7 @@ class CatalogFilterTests(unittest.TestCase):
         self.assertIn("Model Mania", html)
         self.assertIn("Model Mania", email)
         self.assertIn("cid:model-mania-icon", email)
-        self.assertIn(">Models<", email)
+        self.assertIn("1 model", email)
         self.assertNotIn("Quick hits", email)
         for rendered in (html, email):
             self.assertIn("Cedar Large", rendered)

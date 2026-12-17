@@ -85,7 +85,8 @@ class MarketsFallbackTests(unittest.TestCase):
         self.assertNotIn("markets-full", html)
         self.assertNotIn('width="50%"', html)
         self.assertIn(">Numbers<", html)
-        self.assertEqual(1, html.count(">Markets<"))
+        self.assertIn("Markets &amp; Big Tech", html)
+        self.assertEqual(0, html.count(">Markets<"))
         numbers = html.split('id="numbers"', 1)[1].split("<details", 1)[0]
         self.assertNotIn("<summary", numbers)
         self.assertIn("EUR / USD", numbers)
@@ -107,7 +108,7 @@ class MarketsFallbackTests(unittest.TestCase):
         self.assertIn("1.1000", stripped)
         self.assertNotIn("Bitcoin", stripped)
         self.assertIn(source, stripped)
-        markets = stripped.split('id="numbers"', 1)[1]
+        markets = stripped.split('id="numbers"', 1)[1].split("<details", 1)[0]
         self.assertNotIn("display:none", markets)
 
     def test_page_shows_markets_without_a_toggle(self) -> None:
@@ -159,7 +160,7 @@ class ManySectionTests(unittest.TestCase):
         self.assertIn("#f3f0fa", email)
         self.assertIn("#edf6f1", email)
         self.assertIn("#ddeaf0", email)
-        self.assertIn("#f9e4e0", email)
+        self.assertIn("#e8eef6", email)
         self.assertIn("#f7e3e8", email)
         self.assertNotIn("Inter", email)
         self.assertNotIn("Georgia", email)

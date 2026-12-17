@@ -22,7 +22,9 @@ ECB_INFO_URL = (
 COINGECKO_URL = (
     "https://api.coingecko.com/api/v3/simple/price"
     "?ids=bitcoin,ethereum&vs_currencies=usd&include_last_updated_at=true"
+    "&include_24hr_change=true"
 )
+ECB_HIST_URL = "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist-90d.xml"
 COINGECKO_INFO = {
     "btc-usd": "https://www.coingecko.com/en/coins/bitcoin",
     "eth-usd": "https://www.coingecko.com/en/coins/ethereum",
@@ -131,14 +133,80 @@ def _format_usd(value: object) -> str:
     return f"{float(value):,.2f}"
 
 
-def parse_coingecko(payload: bytes) -> dict[str, tuple[str, str]]:
+def format_percent(pct: float) -> str:
+    """Signed day change such as +0.10% or -0.25%. Empty when the number is unusable."""
+
+    if isinstance(pct, bool) or not isinstance(pct, (int, float)):
+        return ""
+    number = float(pct)
+    if not math.isfinite(number):
+        return ""
+    sign = "+" if number > 0 else ""
+    return f"{sign}{number:.2f}%"
+
+
+def format_day_change(current: float, previous: float) -> str:
+    if (
+        isinstance(current, bool)
+        or isinstance(previous, bool)
+        or not isinstance(current, (int, float))
+        or not isinstance(previous, (int, float))
+    ):
+        return ""
+    if not math.isfinite(current) or not math.isfinite(previous) or previous == 0:
+        return ""
+    return format_percent((float(current) - float(previous)) / float(previous) * 100)
+
+
+def parse_ecb_changes(payload: bytes) -> tuple[str, dict[str, str]]:
+    """Latest ECB day and the change versus the day before it. Empty when two days are missing."""
+
+    try:
+        root = ET.fromstring(payload)
+    except ET.ParseError as exc:
+        raise FigureDataError("ECB history was not XML") from exc
+    dated: list[tuple[str, ET.Element]] = []
+    for node in root.findall(".//e:Cube", ECB_NS):
+        day = node.get("time") or ""
+        if re.fullmatch(r"\d{4}-\d{2}-\d{2}", day):
+            dated.append((day, node))
+    if len(dated) < 2:
+        return "", {}
+    dated.sort(key=lambda item: item[0])
+    previous_day, previous = dated[-2]
+    latest_day, latest = dated[-1]
+    del previous_day
+
+    def rates(node: ET.Element) -> dict[str, float]:
+        found: dict[str, float] = {}
+        for cube in node.findall("e:Cube", ECB_NS):
+            currency = cube.get("currency") or ""
+            rate = cube.get("rate") or ""
+            if re.fullmatch(r"[A-Z]{3}", currency) and _DECIMAL.fullmatch(rate):
+                found[currency] = float(rate)
+        return found
+
+    before = rates(previous)
+    current = rates(latest)
+    changes: dict[str, str] = {}
+    for currency, rate in current.items():
+        earlier = before.get(currency)
+        if earlier is None:
+            continue
+        text = format_day_change(rate, earlier)
+        if text:
+            changes[currency] = text
+    return latest_day, changes
+
+
+def parse_coingecko(payload: bytes) -> dict[str, tuple[str, str, str]]:
     try:
         raw = json.loads(payload)
     except json.JSONDecodeError as exc:
         raise FigureDataError("CoinGecko response was not JSON") from exc
     if not isinstance(raw, dict):
         raise FigureDataError("CoinGecko response was not an object")
-    parsed: dict[str, tuple[str, str]] = {}
+    parsed: dict[str, tuple[str, str, str]] = {}
     for figure_id, (coin_id, _label) in CRYPTO_IDS.items():
         coin = raw.get(coin_id)
         if not isinstance(coin, dict) or "usd" not in coin or "last_updated_at" not in coin:
@@ -151,7 +219,8 @@ def parse_coingecko(payload: bytes) -> dict[str, tuple[str, str]]:
             as_of = datetime.fromtimestamp(stamp, timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
         except (FigureDataError, OverflowError, OSError, ValueError):
             continue
-        parsed[figure_id] = (value, as_of)
+        change = format_percent(coin.get("usd_24h_change")) if "usd_24h_change" in coin else ""
+        parsed[figure_id] = (value, as_of, change)
     if not parsed:
         raise FigureDataError("CoinGecko response had no usable prices")
     return parsed
@@ -168,8 +237,8 @@ def _label_for(figure_id: str) -> tuple[str, str, str]:
     return f"EUR to {currency}", "ECB reference rate", ECB_INFO_URL
 
 
-def parse_yahoo_chart(payload: bytes) -> tuple[str, str]:
-    """Return the printed price and a UTC timestamp. Raises if there is no price."""
+def parse_yahoo_chart(payload: bytes) -> tuple[str, str, str]:
+    """Return the printed price, a UTC timestamp, and the day change when the previous close is present."""
 
     try:
         raw = json.loads(payload.decode("utf-8"))
@@ -186,7 +255,11 @@ def parse_yahoo_chart(payload: bytes) -> tuple[str, str]:
     as_of = ""
     if isinstance(stamp, (int, float)) and not isinstance(stamp, bool) and stamp > 0:
         as_of = datetime.fromtimestamp(int(stamp), timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
-    return f"{number:,.2f}", as_of
+    previous = meta.get("previousClose", meta.get("chartPreviousClose"))
+    change = ""
+    if isinstance(previous, (int, float)) and not isinstance(previous, bool):
+        change = format_day_change(number, float(previous))
+    return f"{number:,.2f}", as_of, change
 
 
 def quote_kind(figure_id: str) -> str:
@@ -212,13 +285,21 @@ def fetch_figures(ids: tuple[str, ...] | list[str], *, get: Getter | None = None
             ecb = parse_ecb_daily(getter(ECB_DAILY_URL))
         except (OSError, FigureDataError, ET.ParseError):
             ecb = None
-    crypto: dict[str, tuple[str, str]] | None = None
+    crypto: dict[str, tuple[str, str, str]] | None = None
     if crypto_ids:
         try:
             crypto = parse_coingecko(getter(COINGECKO_URL))
         except (OSError, FigureDataError):
             crypto = None
-    quotes: dict[str, tuple[str, str]] = {}
+    fx_changes: dict[str, str] = {}
+    if ecb is not None:
+        try:
+            latest_day, fx_changes = parse_ecb_changes(getter(ECB_HIST_URL))
+            if latest_day != ecb.day:
+                fx_changes = {}
+        except (OSError, FigureDataError, ET.ParseError):
+            fx_changes = {}
+    quotes: dict[str, tuple[str, str, str]] = {}
     for figure_id in quote_ids:
         symbol = QUOTE_IDS[figure_id][0]
         url = YAHOO_CHART.format(symbol=urllib.request.quote(symbol, safe=""))
@@ -244,6 +325,7 @@ def fetch_figures(ids: tuple[str, ...] | list[str], *, get: Getter | None = None
                     source_url=source_url,
                     as_of=ecb.day,
                     available=True,
+                    change=fx_changes.get(currency, ""),
                 )
             )
             continue
@@ -252,7 +334,7 @@ def fetch_figures(ids: tuple[str, ...] | list[str], *, get: Getter | None = None
             if found is None:
                 figures.append(_unavailable(figure_id, label, source_name, source_url))
                 continue
-            value, as_of = found
+            value, as_of, change = found
             figures.append(
                 Figure(
                     figure_id=figure_id,
@@ -262,6 +344,7 @@ def fetch_figures(ids: tuple[str, ...] | list[str], *, get: Getter | None = None
                     source_url=source_url,
                     as_of=as_of,
                     available=True,
+                    change=change,
                 )
             )
             continue
@@ -270,7 +353,7 @@ def fetch_figures(ids: tuple[str, ...] | list[str], *, get: Getter | None = None
             if found is None:
                 figures.append(_unavailable(figure_id, label, source_name, source_url))
                 continue
-            value, as_of = found
+            value, as_of, change = found
             figures.append(
                 Figure(
                     figure_id=figure_id,
@@ -280,6 +363,7 @@ def fetch_figures(ids: tuple[str, ...] | list[str], *, get: Getter | None = None
                     source_url=source_url,
                     as_of=as_of,
                     available=True,
+                    change=change,
                 )
             )
             continue

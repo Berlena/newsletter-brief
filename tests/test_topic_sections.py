@@ -6,7 +6,7 @@ import re
 import unittest
 from datetime import date
 
-from newsletter_brief.email_html import MODEL_SRC, related_images, render_email
+from newsletter_brief.email_html import MODEL_SRC, _count_label, related_images, render_email
 from newsletter_brief.inbox import trim_to_budget
 from newsletter_brief.models import Brief, Figure, NewsletterItem, Section, Story
 from newsletter_brief.synthesis import EDITION_INSTRUCTIONS
@@ -36,7 +36,29 @@ class TopicSectionTests(unittest.TestCase):
         self.assertIn("list-style:none", html)
         self.assertIn(">Politics<", html)
         self.assertIn(">AI<", html)
+        self.assertIn("1 story", html)
+        self.assertIn("the gist", html)
+        self.assertEqual(2, html.count(">the gist<"))
+        self.assertNotIn(">Your Morning Brief<", html)
+        self.assertIn("gp-chev", html)
+        self.assertIn("display:none", html)
+        self.assertIn("display: inline-block !important", html)
+        self.assertIn("rotate(-135deg)", html)
         self.assertNotIn(">Quick hits<", html)
+        def card(anchor: str) -> str:
+            start = html.rfind("<details", 0, html.index(anchor))
+            return html[start : html.find("</details>", start)]
+
+        politics = card('id="sec-5"')
+        self.assertIn("M4 10h16", politics)
+        self.assertNotIn("M12 3.5c.6 3.2", politics)
+        read = card('id="read"')
+        self.assertIn("M7 4.5h10", read)
+        self.assertNotIn("M12 4a8 8", read)
+        self.assertIn("1 story", politics)
+        self.assertEqual("3 stories", _count_label(3, "story"))
+        self.assertEqual("2 events", _count_label(2, "event"))
+        self.assertEqual("1 model", _count_label(1, "model"))
         opened = html.split("<details", 1)[0]
         self.assertIn('id="numbers"', opened)
         self.assertNotIn('id="sec-', opened)
@@ -49,12 +71,17 @@ class TopicSectionTests(unittest.TestCase):
             self.assertNotIn("1.1000", summary)
         self.assertGreaterEqual(html.count(sentence), 1)
 
-        stripped = _gmail(html)
-        stripped = re.sub(r"</?details\b[^>]*>", "", stripped, flags=re.IGNORECASE)
+        styled = _gmail(html)
+        self.assertIn("1 story", styled)
+        self.assertIn('class="gp-chev"', styled)
+        self.assertIn("display:none", styled)
+        self.assertNotIn("display: inline-block !important", styled)
+        stripped = re.sub(r"</?details\b[^>]*>", "", styled, flags=re.IGNORECASE)
         stripped = re.sub(r"</?summary\b[^>]*>", "", stripped, flags=re.IGNORECASE)
         self.assertIn(">Politics<", stripped)
         self.assertIn(sentence, stripped)
         self.assertIn("1.1000", stripped)
+        self.assertIn("1 story", stripped)
 
     def test_an_empty_section_is_left_out(self) -> None:
         lead = _story("A lead sentence for the long list")
