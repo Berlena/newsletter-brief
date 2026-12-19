@@ -46,6 +46,10 @@ class ConfigTests(unittest.TestCase):
         self.assertEqual(0, config.max_chars_per_message)
         self.assertEqual(0, config.max_total_chars)
         self.assertEqual("", config.delivery.sender_name)
+        self.assertEqual(
+            "https://berlena.github.io/newsletter-brief/assets/email",
+            config.delivery.asset_base_url,
+        )
 
     def test_subtitle_defaults_and_an_empty_string_is_kept(self) -> None:
         base = """
@@ -358,6 +362,12 @@ enabled = false
         self.assertEqual("the gist", named.delivery.sender_name)
         blank = load_config(self._write(base + 'sender_name = "   "\n'))
         self.assertEqual("", blank.delivery.sender_name)
+        custom = load_config(
+            self._write(base + 'asset_base_url = "https://cdn.example/email/"\n')
+        )
+        self.assertEqual("https://cdn.example/email", custom.delivery.asset_base_url)
+        with self.assertRaisesRegex(ConfigError, "https"):
+            load_config(self._write(base + 'asset_base_url = "http://cdn.example/email"\n'))
 
     def _write(self, text: str) -> Path:
         import tempfile

@@ -8,7 +8,7 @@ from datetime import date
 from html import escape
 
 from newsletter_brief.email_html import BLINK_SRC, WAVE_SRC, mascot_files, render_email
-from newsletter_brief.models import Brief, Figure, PulseItem, Section, Story
+from newsletter_brief.models import Brief, Figure, ModelRelease, PulseItem, Section, Story
 from newsletter_brief.renderer import render_html
 from newsletter_brief.synthesis import assemble_edition
 
@@ -205,8 +205,10 @@ class ManySectionTests(unittest.TestCase):
         self.assertIn('width="32"', html)
         self.assertIn('height="32"', html)
         self.assertIn("gp-glass", html)
-        self.assertIn("backdrop-filter:blur(14px)", html)
-        self.assertIn("text-align:center", html)
+        self.assertIn("gp-glass", html)
+        self.assertIn("text-align: center", html)
+        self.assertNotIn("cid:", html)
+        self.assertNotIn("backdrop-filter", html)
         self.assertNotIn("The links above are the ones that were in the inputs.", html)
         self.assertNotIn("Today's through-line", html)
         self.assertNotIn("One quiet line.", html)
@@ -215,14 +217,17 @@ class ManySectionTests(unittest.TestCase):
         self.assertNotIn("Third fact", html)
 
 
-class MascotGifTests(unittest.TestCase):
-    def test_each_gif_is_animated_and_opens_on_a_still_frame(self) -> None:
+class MascotPngTests(unittest.TestCase):
+    def test_hosted_mascot_pngs_exist(self) -> None:
         files = mascot_files()
-        self.assertEqual(("gist-mascot-blink", "gist-mascot-waving"), tuple(item[0] for item in files))
-        for _cid, path in files:
+        self.assertEqual(
+            ("gist-mascot-blink.png", "gist-mascot-waving.png"),
+            tuple(item[0] for item in files),
+        )
+        for _name, path in files:
             data = path.read_bytes()
-            self.assertTrue(data.startswith(b"GIF89a"), path.name)
-            self.assertGreater(data.count(b"\x21\xf9"), 1, path.name)
+            self.assertTrue(data.startswith(b"\x89PNG"), path.name)
+            self.assertIn("docs/assets/email", str(path))
 
 
 class QuietDayEmailTests(unittest.TestCase):
@@ -373,20 +378,22 @@ class SourceLinkTests(unittest.TestCase):
             return match.group(0)
 
         chip = anchor(email, "https://strictly.example/lead", 'via Strictly &lt;vc&gt; &quot;notes&quot;')
-        self.assertIn("text-decoration:none", chip)
-        self.assertIn("color:#555c6b", chip)
-        self.assertIn("background:#eef2fa", chip)
+        self.assertIn('class="gp-via"', chip)
         self.assertNotIn("underline", chip)
+        self.assertIn(".gp-via {", email)
+        self.assertIn("text-decoration: none", email)
+        self.assertIn("color: #555c6b", email)
         headline = anchor(email, "https://strictly.example/lead", "Library vote is Thursday")
-        self.assertIn("color:#232730", headline)
+        self.assertIn("gp-link-u", headline)
+        self.assertIn("#232730", email)
         anchor(email, "https://strictly.example/fund", "A fund closed")
         fund_via = anchor(email, "https://strictly.example/fund", "via Strictlyvc")
-        self.assertIn("text-decoration:none", fund_via)
-        self.assertIn("color:#6f7685", fund_via)
+        self.assertIn("gp-src", fund_via)
+        self.assertIn("color: #6f7685", email)
         anchor(email, "https://essays.example/long", "A long essay")
         anchor(email, "https://essays.example/long", "via Long Notes")
         reddit = anchor(email, "https://threads.example/hot", "via r/startups")
-        self.assertIn("text-decoration:none", reddit)
+        self.assertIn("gp-src", reddit)
         anchor(email, "https://threads.example/hot", "Hot thread")
         self.assertIn(">Plain Notes<", email)
         self.assertNotRegex(email, r"<a[^>]*>Plain Notes</a>")
@@ -422,25 +429,21 @@ class GmailLayoutTests(unittest.TestCase):
         self.assertIn("margin:0 auto", html)
         self.assertIn('align="center"', band)
 
-    def test_section_icons_are_cid_pngs_not_svg(self) -> None:
-        from newsletter_brief.email_html import related_images
+    def test_section_icons_are_hosted_pngs_not_svg(self) -> None:
+        from pathlib import Path
 
         html = render_email(_brief())
         self.assertNotIn("<svg", html)
-        self.assertIn('src="cid:icon-seconds"', html)
-        self.assertIn('src="cid:icon-story"', html)
-        self.assertIn('src="cid:icon-numbers"', html)
+        self.assertNotIn("cid:", html)
+        base = "https://berlena.github.io/newsletter-brief/assets/email"
+        self.assertIn(f'src="{base}/icon-seconds.png"', html)
+        self.assertIn(f'src="{base}/icon-story.png"', html)
+        self.assertIn(f'src="{base}/icon-numbers.png"', html)
         self.assertIn('width="16"', html)
         self.assertIn("display:block", html)
-        images = related_images(html)
-        names = {item[0] for item in images}
-        self.assertIn("icon-seconds", names)
-        self.assertIn("icon-story", names)
-        self.assertIn("icon-numbers", names)
-        for cid, path, subtype in images:
-            if cid.startswith("icon-"):
-                self.assertEqual("png", subtype)
-                self.assertTrue(path.read_bytes().startswith(b"\x89PNG"))
+        hosted = Path(__file__).resolve().parents[1] / "docs" / "assets" / "email"
+        for name in ("icon-seconds.png", "icon-story.png", "icon-numbers.png"):
+            self.assertTrue((hosted / name).read_bytes().startswith(b"\x89PNG"))
 
 
 class ThirtySecondBindingTests(unittest.TestCase):
@@ -527,6 +530,133 @@ class ThirtySecondBindingTests(unittest.TestCase):
         self.assertNotIn("Howard and the commerce desk", g20)
         self.assertIn("via Harbor Daily", g20)
         self.assertNotIn("via Ledger Notes", g20)
+
+
+def _qp_size(html: str) -> int:
+    import quopri
+
+    return len(quopri.encodestring(html.encode("utf-8")))
+
+
+def _large_brief() -> Brief:
+    def story(index: int, section: str) -> Story:
+        slug = section.casefold().replace(" ", "-")
+        return Story(
+            title=f"{section} headline number {index} about a concrete development",
+            summary=(
+                f"A realistic summary sentence for {section} story {index}. "
+                "It names the actor, the action, and the immediate result."
+            ),
+            why_it_matters=(
+                f"This matters because {section} readers need the follow-on effect "
+                f"of story {index} before markets open."
+            ),
+            key_fact=f"Fact {index}",
+            source_label=f"{section} Notes",
+            source_url=f"https://example-notes.example/{slug}-{index}",
+        )
+
+    figures = tuple(
+        Figure(
+            figure_id=figure_id,
+            label=label,
+            value=value,
+            source_name="Example",
+            source_url="https://example-notes.example/quote",
+            as_of="2026-12-18",
+            available=True,
+            change=change,
+        )
+        for figure_id, label, value, change in (
+            ("eur-usd", "EUR to USD", "1.0842", "+0.12%"),
+            ("eur-gbp", "EUR to GBP", "0.8311", "-0.08%"),
+            ("gold", "Gold", "2644.10", "+0.40%"),
+            ("spx", "S&P 500", "5120.22", "+0.31%"),
+            ("ndx", "Nasdaq 100", "18110.40", "+0.55%"),
+            ("dji", "Dow Jones", "39120.10", "-0.12%"),
+            ("dax", "DAX", "18440.00", "+0.22%"),
+            ("stoxx50", "Euro Stoxx 50", "4988.10", "+0.18%"),
+            ("btc-usd", "Bitcoin", "68420", "+1.10%"),
+        )
+    )
+    names = (
+        "AI",
+        "Tech & SaaS",
+        "Fintech",
+        "VC & Funds",
+        "Markets & Big Tech",
+        "Politics",
+        "Weekend",
+        "Climate",
+    )
+    sections = tuple(
+        Section(name=name, stories=tuple(story(index, name) for index in range(1, 4)))
+        for name in names
+    ) + (Section(name="Read Longer", stories=(story(1, "Read Longer"), story(2, "Read Longer"))),)
+    releases = tuple(
+        ModelRelease(
+            model_id=f"example-lab/model-{index}",
+            name=f"Model {index}",
+            maker="Example Lab",
+            context_length=128000,
+            input_per_million="$1.00",
+            output_per_million="$3.00",
+            source_urls=(f"https://huggingface.co/example-lab/model-{index}",),
+            blurb="A complete catalog sentence about this model.",
+            open_weights=index % 2 == 0,
+            note="Example Lab says the model is aimed at long documents.",
+            note_source="https://lmarena.ai/",
+        )
+        for index in range(1, 5)
+    )
+    pulse = tuple(
+        PulseItem(
+            source="Reddit" if index % 2 else "Hacker News",
+            title=f"Thread {index} about a shipping change",
+            url=f"https://threads.example/{index}",
+            points=100 + index,
+            comments=20 + index,
+        )
+        for index in range(1, 7)
+    )
+    return Brief(
+        synthetic=False,
+        title="the gist",
+        edition="Friday",
+        edition_date=date(2026, 12, 18),
+        read_time_minutes=8,
+        opening_note="Several desks moved on the same constraint today.",
+        why_this_matters="The constraint shows up in chips, funding, and policy.",
+        top_lines=tuple(f"Thirty second line {index} about a distinct story" for index in range(1, 9)),
+        lead_story=story(0, "Lead"),
+        sections=sections,
+        public_demo=False,
+        figures=figures,
+        model_releases=releases,
+        pulse=pulse,
+    )
+
+
+class SizeBudgetTests(unittest.TestCase):
+    def test_demo_and_large_brief_stay_under_85kb(self) -> None:
+        from newsletter_brief.cli import DEFAULT_INPUTS, DEFAULT_PREPARED_RESPONSE
+        from newsletter_brief.inputs import load_feed
+        from newsletter_brief.synthesis import prepared_synthesis
+
+        demo = render_email(prepared_synthesis(DEFAULT_PREPARED_RESPONSE, load_feed(DEFAULT_INPUTS)))
+        large = render_email(_large_brief())
+        budget = 85 * 1024
+        for label, html in (("demo", demo), ("large", large)):
+            raw = len(html.encode("utf-8"))
+            encoded = _qp_size(html)
+            self.assertLess(raw, budget, f"{label} raw HTML is {raw} bytes")
+            self.assertLess(encoded, budget, f"{label} quoted-printable HTML is {encoded} bytes")
+            self.assertNotIn("cid:", html)
+        self.assertIn(">Politics<", large)
+        self.assertIn("Model Mania", large)
+        self.assertIn("HN &amp; Reddit", large)
+        self.assertGreaterEqual(large.count("<details"), 10)
+        self.assertEqual(9, large.count("1.0842") + large.count("0.8311") + large.count("2644.10") + large.count("5120.22") + large.count("18110.40") + large.count("39120.10") + large.count("18440.00") + large.count("4988.10") + large.count("68420"))
 
 
 if __name__ == "__main__":

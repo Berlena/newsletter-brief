@@ -395,7 +395,8 @@ class CatalogFilterTests(unittest.TestCase):
         email = render_email(brief)
         self.assertIn("Model Mania", html)
         self.assertIn("Model Mania", email)
-        self.assertIn("cid:model-mania-icon", email)
+        self.assertIn("model-mania.png", email)
+        self.assertNotIn("cid:", email)
         self.assertIn("1 model", email)
         self.assertNotIn("Quick hits", email)
         for rendered in (html, email):
@@ -409,6 +410,49 @@ class CatalogFilterTests(unittest.TestCase):
             self.assertIn(ARTIFICIAL_ANALYSIS_URL, rendered)
             self.assertNotIn("openrouter", rendered.casefold())
             self.assertNotIn("Listed on", rendered)
+
+    def test_unfinished_blurbs_keep_only_complete_sentences(self) -> None:
+        from newsletter_brief.model_mania import _safe_blurb
+
+        multi = (
+            "Cedar is a text model for long notes. "
+            "It offers a 1M-token context window..."
+        )
+        self.assertEqual("Cedar is a text model for long notes.", _safe_blurb(multi))
+        unicode_multi = (
+            "Cedar is a text model for long notes. "
+            "It offers a 1M-token context window…"
+        )
+        self.assertEqual("Cedar is a text model for long notes.", _safe_blurb(unicode_multi))
+        single = "It offers a 1M-token context window..."
+        kept = _safe_blurb(single)
+        self.assertEqual("It offers a 1M-token context window.", kept)
+        self.assertFalse(kept.endswith("..."))
+        self.assertFalse(kept.endswith("…"))
+        complete = "Cedar is a text model for long notes."
+        self.assertEqual(complete, _safe_blurb(complete))
+
+        created = 1794999600
+        payload = json.dumps(
+            {
+                "data": [
+                    {
+                        "id": "example-lab/cedar-cut",
+                        "name": "Cedar Cut",
+                        "created": created,
+                        "context_length": 1000000,
+                        "description": multi,
+                        "architecture": {
+                            "modality": "text->text",
+                            "output_modalities": ["text"],
+                        },
+                        "pricing": {"prompt": "0.000001", "completion": "0.000002"},
+                    }
+                ]
+            }
+        ).encode()
+        parsed = releases_from_openrouter(payload, now=NOW, window_hours=60, limit=1)
+        self.assertEqual("Cedar is a text model for long notes.", parsed[0].blurb)
 
     def test_a_repeated_leading_sentence_is_shown_once(self) -> None:
         duplicated = (
