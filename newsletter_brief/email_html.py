@@ -13,6 +13,7 @@ from datetime import date
 from html import escape
 from pathlib import Path
 
+from newsletter_brief.config import DEFAULT_ASSET_BASE_URL
 from newsletter_brief.figures import quote_kind
 from newsletter_brief.model_mania import ARTIFICIAL_ANALYSIS_URL, LMARENA_URL
 from newsletter_brief.models import Brief, Figure, ModelRelease, PulseItem, Section, Story
@@ -57,49 +58,31 @@ _TOPIC = {
     "big": ("AI", "#eef2fa", "#7c93c3"),
 }
 
-BLINK_CID = "gist-mascot-blink"
-WAVE_CID = "gist-mascot-waving"
-MODEL_CID = "model-mania-icon"
-BLINK_SRC = f"cid:{BLINK_CID}"
-WAVE_SRC = f"cid:{WAVE_CID}"
-MODEL_SRC = f"cid:{MODEL_CID}"
+_HOSTED = Path(__file__).resolve().parents[1] / "docs" / "assets" / "email"
+_ASSET_BASE = DEFAULT_ASSET_BASE_URL
 
-_ASSETS = Path(__file__).resolve().parent / "assets"
-_SHEEN = (
-    "background-image:linear-gradient(180deg,rgba(255,255,255,.55) 0%,rgba(255,255,255,.12) 100%);"
-    "border:1px solid rgba(255,255,255,.85);box-shadow:inset 0 1px 0 rgba(255,255,255,.75);"
-)
-_ICON_SHEEN = (
-    "background-image:linear-gradient(180deg,rgba(255,255,255,.62) 0%,rgba(255,255,255,.22) 46%,rgba(255,255,255,0) 100%);"
-    "border:1px solid rgba(255,255,255,.92);"
-    "box-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 4px 14px rgba(37,50,75,.07);"
-    "box-sizing:border-box;"
-)
+BLINK_FILE = "gist-mascot-blink.png"
+WAVE_FILE = "gist-mascot-waving.png"
+MODEL_FILE = "model-mania.png"
+
+
+def asset_url(filename: str, base: str = "") -> str:
+    root = (base or _ASSET_BASE).rstrip("/")
+    return f"{root}/{filename}"
+
+
+BLINK_SRC = asset_url(BLINK_FILE, DEFAULT_ASSET_BASE_URL)
+WAVE_SRC = asset_url(WAVE_FILE, DEFAULT_ASSET_BASE_URL)
+MODEL_SRC = asset_url(MODEL_FILE, DEFAULT_ASSET_BASE_URL)
 
 
 def mascot_files() -> tuple[tuple[str, Path], tuple[str, Path]]:
-    """CID name and GIF path for the blink and wave mascots."""
+    """Hosted PNG path for the blink and wave mascots."""
 
     return (
-        (BLINK_CID, _ASSETS / "gist-mascot-blink.gif"),
-        (WAVE_CID, _ASSETS / "gist-mascot-waving.gif"),
+        (BLINK_FILE, _HOSTED / BLINK_FILE),
+        (WAVE_FILE, _HOSTED / WAVE_FILE),
     )
-
-
-def related_images(html: str) -> tuple[tuple[str, Path, str], ...]:
-    """CID images this HTML actually references. Subtype is gif or png."""
-
-    found: list[tuple[str, Path, str]] = []
-    if BLINK_SRC in html:
-        for cid, path in mascot_files():
-            found.append((cid, path, "gif"))
-    if MODEL_SRC in html:
-        found.append((MODEL_CID, _ASSETS / "model-mania.png", "png"))
-    for kind in _ICON:
-        cid = f"icon-{kind}"
-        if f"cid:{cid}" in html:
-            found.append((cid, _ASSETS / f"{cid}.png", "png"))
-    return tuple(found)
 
 
 _HEAD_CSS = f"""
@@ -109,8 +92,94 @@ _HEAD_CSS = f"""
 :root {{ color-scheme: light only; supported-color-schemes: light; }}
 body, table, td, a, p {{ -webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%; text-size-adjust: 100%; }}
 body {{ margin: 0; padding: 0; background: {_CANVAS}; color: {_INK}; }}
-table, td {{ mso-table-lspace: 0pt; mso-table-rspace: 0pt; }}
-img, svg {{ border: 0; }}
+table, td {{ mso-table-lspace: 0pt; mso-table-rspace: 0pt; border-collapse:collapse; }}
+img {{ border: 0; display: block; }}
+.gp-font {{ font-family: {_FONT}; }}
+.gp-mono {{ font-family: {_MONO}; }}
+.gp-ink {{ color: {_INK}; }}
+.gp-ink2 {{ color: {_INK2}; }}
+.gp-ink3 {{ color: {_INK3}; }}
+.gp-p {{ margin: 0; padding: 0; }}
+.gp-card {{ background-color: {_CARD}; border: 1px solid {_LINE}; border-radius: 18px; max-width: 560px; }}
+.gp-page {{ background-color: {_CANVAS}; }}
+.gp-glass {{ background-color: {_BAND}; border-radius: 18px; }}
+.gp-soft {{ background-color: {_SOFT}; }}
+.gp-band {{ background-color: {_CANVAS}; }}
+.gp-chip {{ display: inline-block; color: {_INK}; font-family: {_MONO}; font-size: 10px; font-weight: 400; letter-spacing: .06em; text-transform: uppercase; border-radius: 6px; padding: 2px 6px; line-height: 1.4; white-space: nowrap; vertical-align: middle; }}
+.gp-via {{ display: inline-block; background: {_SOFT}; background-color: {_SOFT}; color: {_INK2}; font-family: {_MONO}; font-size: 10.5px; letter-spacing: .03em; border-radius: 6px; padding: 2px 6px; line-height: 1.4; white-space: nowrap; text-decoration: none; }}
+.gp-rule {{ height: 0; line-height: 0; font-size: 0; border-top: 1px solid {_HAIR}; }}
+.gp-ico {{ display: inline-block; width: 30px; height: 30px; border-radius: 9px; text-align: center; vertical-align: middle; }}
+.gp-ico img {{ display: block; width: 16px; height: 16px; border: 0; margin: 7px auto; }}
+.gp-kicker {{ font-family: {_MONO}; font-size: 10px; letter-spacing: .02em; text-transform: uppercase; color: {_INK2}; white-space: nowrap; }}
+.gp-word {{ font-size: 42px; line-height: .98; font-weight: 500; letter-spacing: -.04em; color: {_INK}; white-space: nowrap; }}
+.gp-sub, .tagline {{ font-family: {_FONT}; margin: 0; font-size: 15px; line-height: 1.45; color: {_INK2}; padding: 0 0 0 56px; }}
+.gp-h16 {{ font-size: 16px; line-height: 1.35; font-weight: 600; letter-spacing: -.01em; color: {_INK}; }}
+.gp-h17 {{ font-size: 17px; line-height: 1.34; font-weight: 500; letter-spacing: -.02em; color: {_INK}; }}
+.gp-h18 {{ font-size: 18px; line-height: 1.32; font-weight: 500; letter-spacing: -.02em; color: {_INK}; }}
+.gp-h21 {{ font-size: 21px; line-height: 1.25; font-weight: 500; letter-spacing: -.02em; color: {_INK}; }}
+.gp-title {{ font-size: 20px; line-height: 1.2; font-weight: 500; letter-spacing: -.02em; color: {_INK}; white-space: nowrap; }}
+.gp-title-sm {{ font-size: 18px; line-height: 1.2; font-weight: 500; letter-spacing: -.02em; color: {_INK}; white-space: nowrap; }}
+.gp-copy {{ font-size: 14.5px; line-height: 1.6; color: {_INK2}; }}
+.gp-lead {{ font-size: 15px; line-height: 1.6; color: {_INK}; }}
+.gp-short {{ font-size: 14.5px; line-height: 1.5; color: {_INK2}; }}
+.gp-why {{ font-size: 14px; line-height: 1.55; color: {_INK}; }}
+.gp-quote {{ font-size: 15px; line-height: 1.5; color: {_INK2}; border-left: 2px solid {_PERI}; padding-left: 12px; }}
+.gp-meta {{ font-family: {_MONO}; font-size: 11.5px; line-height: 1.5; color: {_INK3}; }}
+.gp-src {{ color: {_INK3}; font-family: {_MONO}; text-decoration: none; }}
+.gp-more {{ color: {_PERI}; text-decoration: underline; text-underline-offset: 3px; }}
+.gp-link {{ color: {_INK}; text-decoration: none; }}
+.gp-link-u {{ color: {_INK}; text-decoration: underline; text-decoration-color: {_PERI}80; text-underline-offset: 3px; }}
+.gp-cmp {{ font-size: 13px; line-height: 1.5; color: {_INK3}; }}
+.gp-cmp a {{ color: {_PERI}; text-decoration: none; }}
+.gp-model {{ font-size: 15.5px; line-height: 1.35; font-weight: 500; color: {_INK}; }}
+.gp-pulse {{ font-size: 15.5px; line-height: 1.4; font-weight: 500; color: {_INK}; }}
+.gp-foot {{ font-size: 18px; font-weight: 500; letter-spacing: -.02em; color: {_INK}; }}
+.gp-pill {{ display: inline-block; white-space: nowrap; font-family: {_FONT}; font-size: 11px; padding: 5px 4px; border-radius: 999px; }}
+.gp-dot {{ display: inline-block; width: 5px; height: 5px; border-radius: 50%; margin: 0 3px 1px 0; vertical-align: middle; }}
+.gp-count {{ font-family: {_FONT}; font-size: 12px; line-height: 1.2; color: {_INK3}; white-space: nowrap; vertical-align: middle; }}
+.gp-num {{ font-family: {_FONT}; font-size: 15px; color: {_INK2}; }}
+.gp-val {{ font-family: {_MONO}; font-size: 14px; font-weight: 500; color: {_INK}; font-variant-numeric: tabular-nums; white-space: nowrap; }}
+.gp-chg {{ font-family: {_MONO}; font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }}
+.gp-up {{ color: {_UP}; }}
+.gp-down {{ color: {_DOWN}; }}
+.gp-flat {{ color: {_INK3}; }}
+.gp-pad {{ padding: 0 18px 16px 18px; }}
+.gp-foldpad {{ padding: 0 16px; }}
+.gp-head {{ padding: 16px 0 14px; }}
+.gp-head-sm {{ padding: 11px 0; }}
+.gp-whybox {{ border-radius: 10px; padding: 11px 14px; }}
+.gp-center {{ text-align: center; }}
+.gp-right {{ text-align: right; }}
+.gp-mid {{ vertical-align: middle; }}
+.gp-nowrap {{ white-space: nowrap; }}
+.gp-side {{ padding: 0 12px; }}
+.gp-edge {{ padding: 0 20px; }}
+.gp-numpad {{ padding: 12px 18px; }}
+.gp-numline {{ padding: 12px 18px; border-top: 1px solid #f0f1f4; }}
+.gp-iconcell {{ width: 30px; padding: 0 8px 0 0; }}
+.gp-tagcell {{ padding: 0 0 0 8px; }}
+.gp-g4 {{ height: 4px; line-height: 4px; font-size: 1px; }}
+.gp-g5 {{ height: 5px; line-height: 5px; font-size: 1px; }}
+.gp-g6 {{ height: 6px; line-height: 6px; font-size: 1px; }}
+.gp-g7 {{ height: 7px; line-height: 7px; font-size: 1px; }}
+.gp-g10 {{ height: 10px; line-height: 10px; font-size: 1px; }}
+.gp-g12 {{ height: 12px; line-height: 12px; font-size: 1px; }}
+.gp-g14 {{ height: 14px; line-height: 14px; font-size: 1px; }}
+.gp-g16 {{ height: 16px; line-height: 16px; font-size: 1px; }}
+.gp-g18 {{ height: 18px; line-height: 18px; font-size: 1px; }}
+.gp-g20 {{ height: 20px; line-height: 20px; font-size: 1px; }}
+.gp-g22 {{ height: 22px; line-height: 22px; font-size: 1px; }}
+.gp-g30 {{ height: 30px; line-height: 30px; font-size: 1px; }}
+.gp-g40 {{ height: 40px; line-height: 40px; font-size: 1px; }}
+.gp-g48 {{ height: 48px; line-height: 48px; font-size: 1px; }}
+.gp-pill-on {{ color: {_INK}; font-weight: 500; background-color: {_CARD}; }}
+.gp-pill-off {{ color: {_INK2}; font-weight: 400; }}
+.gp-sum {{ list-style: none; display: block; cursor: pointer; }}
+.gp-foldbody {{ padding: 2px 0 14px; }}
+.gp-numhead {{ padding: 16px 18px 12px; }}
+.gp-note {{ border-top: 1px solid {_HAIR}; padding: 10px 18px 0; }}
+.gp-take {{ font-weight: 600; }}
+details.gp-fold {{ margin: 0; }}
 [data-ogsc] body, [data-ogsb] body, body[data-ogsb], body[data-ogsc] {{ background-color: {_CANVAS} !important; color: {_INK} !important; }}
 [data-ogsb] .gp-page, [data-ogsc] .gp-page {{ background-color: {_CANVAS} !important; }}
 [data-ogsb] .gp-card, [data-ogsc] .gp-card {{ background-color: {_CARD} !important; }}
@@ -122,7 +191,7 @@ u + .body {{ background-color: {_CANVAS} !important; color: {_INK} !important; }
 details.gp-fold > summary {{ list-style: none; }}
 details.gp-fold > summary::-webkit-details-marker {{ display: none; }}
 details.gp-fold > summary::marker {{ content: none; }}
-.gp-chev {{ display: inline-block !important; }}
+.gp-chev {{ display: inline-block !important; width: 7px; height: 7px; margin-left: 8px; border-right: 1.5px solid #6f7685; border-bottom: 1.5px solid #6f7685; transform: rotate(45deg); vertical-align: middle; }}
 details.gp-fold[open] > summary .gp-chev {{ transform: rotate(-135deg) !important; }}
 @media (prefers-color-scheme: dark) {{
   :root, html, body {{ color-scheme: light only !important; background-color: {_CANVAS} !important; color: {_INK} !important; }}
@@ -158,26 +227,20 @@ _KIND_BG = {
 }
 
 
-def _paint(bg: str) -> str:
-    return (
-        f'bgcolor="{bg}" style="background:{bg};background-color:{bg};'
-        f"background-image:linear-gradient({bg},{bg});"
-    )
-
-
 def _table(bg: str, inner: str, *, extra: str = "", width: str = "100%", css: str = "") -> str:
     klass = f' class="{css}"' if css else ""
-    width_style = "width:100%;" if width == "100%" else f"width:{width};max-width:{width};"
+    width_attr = f' width="{width}"' if width else ""
+    extra_style = extra if extra else ""
     return (
-        f'<table{klass} role="presentation" width="{width}" cellpadding="0" cellspacing="0" border="0" '
-        f'{_paint(bg)}border-collapse:collapse;{width_style}{extra}">'
+        f'<table{klass} role="presentation"{width_attr} cellpadding="0" cellspacing="0" border="0" '
+        f'bgcolor="{bg}" style="background-color:{bg};border-collapse:collapse;{extra_style}">'
         f"{inner}</table>"
     )
 
 
 def _tr(bg: str, inner: str, *, css: str = "") -> str:
     klass = f' class="{css}"' if css else ""
-    return f'<tr{klass} bgcolor="{bg}" style="background-color:{bg};">{inner}</tr>'
+    return f'<tr{klass} bgcolor="{bg}">{inner}</tr>'
 
 
 def _td(
@@ -190,7 +253,9 @@ def _td(
     valign: str = "",
     css: str = "",
 ) -> str:
-    attrs = [f'bgcolor="{bg}"', f'style="background-color:{bg};background:{bg};border:0;{style}"']
+    attrs = [f'bgcolor="{bg}"']
+    if style:
+        attrs.append(f'style="{style}"')
     if align:
         attrs.append(f'align="{align}"')
     if width:
@@ -203,13 +268,11 @@ def _td(
 
 
 def _gap(height: int) -> str:
-    return (
-        f'<div style="height:{height}px;line-height:{height}px;font-size:1px;">&nbsp;</div>'
-    )
+    return f'<div class="gp-g{height}">&nbsp;</div>'
 
 
-def _p(text: str, style: str) -> str:
-    return f'<p class="gp-ink" style="font-family:{_FONT};margin:0;padding:0;{style}">{text}</p>'
+def _p(text: str, css: str) -> str:
+    return f'<p class="gp-ink gp-p gp-font {css}">{text}</p>'
 
 
 def _fresh(text: str, *earlier: str) -> str:
@@ -376,34 +439,31 @@ def _topic(name: str, index: int) -> tuple[str, str, str]:
 
 def _chip(label: str, background: str) -> str:
     return (
-        f'<span style="display:inline-block;background:{background};background-color:{background};'
-        f"{_SHEEN}color:{_INK};font-family:{_MONO};font-size:10px;font-weight:400;"
-        f"letter-spacing:.06em;text-transform:uppercase;border-radius:6px;padding:2px 6px;"
-        f'line-height:1.4;white-space:nowrap;vertical-align:middle;">{escape(label)}</span>'
+        f'<span class="gp-chip" style="background-color:{background};">'
+        f"{escape(label)}</span>"
+    )
+
+
+def _img(src: str, alt: str, width: int, height: int) -> str:
+    return (
+        f'<img src="{escape(src, quote=True)}" width="{width}" height="{height}" '
+        f'alt="{escape(alt)}" style="display:block;border:0;">'
     )
 
 
 def _mascot_img(src: str, alt: str, size: int) -> str:
-    return (
-        f'<img alt="{escape(alt)}" height="{size}" width="{size}" src="{escape(src, quote=True)}" '
-        f'style="display:block;width:{size}px;height:{size}px;border:0;">'
-    )
+    return _img(src, alt, size, size)
 
 
 def _icon_img(kind: str) -> str:
-    cid = f"icon-{kind}"
-    return (
-        f'<img alt="" height="16" width="16" src="cid:{cid}" '
-        f'style="display:block;width:16px;height:16px;border:0;margin:7px auto;">'
-    )
+    return _img(asset_url(f"icon-{kind}.png"), "", 16, 16)
 
 
 def _icon(kind: str) -> str:
     background, _accent = _ICON[kind]
     return (
-        f'<span style="display:inline-block;width:30px;height:30px;border-radius:9px;'
-        f"background:{background};background-color:{background};{_ICON_SHEEN}"
-        f'text-align:center;vertical-align:middle;">{_icon_img(kind)}</span>'
+        f'<span class="gp-ico" style="background-color:{background};">'
+        f"{_icon_img(kind)}</span>"
     )
 
 
@@ -425,7 +485,7 @@ def _card_head(
             _chip(tag, tag_bg or _SOFT),
             align="right",
             valign="middle",
-            style="vertical-align:middle;text-align:right;padding:0 0 0 8px;",
+            css="gp-mid gp-right gp-tagcell",
         )
     trail = ""
     if trailing:
@@ -434,11 +494,11 @@ def _card_head(
             trailing,
             align="right",
             valign="middle",
-            style="vertical-align:middle;text-align:right;padding:0 0 0 8px;white-space:nowrap;",
+            css="gp-mid gp-right gp-nowrap gp-tagcell",
         )
     mark = icon_html or _icon(kind)
     ident = anchor or kind
-    size = "18px" if compact else "20px"
+    title_css = "gp-title-sm" if compact else "gp-title"
     row = _tr(
         _CARD,
         _td(
@@ -446,40 +506,34 @@ def _card_head(
             mark,
             width="30",
             valign="middle",
-            style="width:30px;vertical-align:middle;padding:0 8px 0 0;",
+            css="gp-mid gp-iconcell",
         )
         + _td(
             _CARD,
-            f'<span id="{escape(ident)}" style="font-family:{_FONT};font-size:{size};line-height:1.2;'
-            f"font-weight:500;letter-spacing:-.02em;color:{_INK};white-space:nowrap;\">"
-            f"{escape(title)}</span>",
+            f'<span id="{escape(ident)}" class="gp-font {title_css}">{escape(title)}</span>',
             valign="middle",
-            style="vertical-align:middle;padding:0;white-space:nowrap;",
+            css="gp-mid gp-nowrap",
         )
         + tag_cell
         + trail,
     )
-    pad = "11px 0" if compact else "16px 0 14px"
-    return (
-        f'<div style="padding:{pad};">'
-        + _table(_CARD, row)
-        + "</div>"
-    )
+    pad = "gp-head-sm" if compact else "gp-head"
+    return f'<div class="{pad}">' + _table(_CARD, row) + "</div>"
 
 
 def _link(url: str, label: str, *, ink: bool, size: str, weight: str) -> str:
     shown = escape(label)
+    size_css = {
+        "16px": "gp-h16",
+        "17px": "gp-h17",
+        "18px": "gp-h18",
+        "15.5px": "gp-pulse",
+    }.get(size, "gp-h17")
     if not url:
-        return (
-            f'<span style="font-family:{_FONT};font-size:{size};line-height:1.35;font-weight:{weight};'
-            f'letter-spacing:-.01em;color:{_INK};">{shown}</span>'
-        )
-    decoration = "none" if not ink else f"underline;text-decoration-color:{_PERI}80;text-underline-offset:3px"
-    color = _INK
+        return f'<span class="gp-font {size_css}">{shown}</span>'
+    klass = "gp-link-u" if ink else "gp-link"
     return (
-        f'<a href="{escape(url, quote=True)}" style="font-family:{_FONT};font-size:{size};'
-        f"line-height:1.35;font-weight:{weight};letter-spacing:-.01em;color:{color};"
-        f'text-decoration:{decoration};">{shown}</a>'
+        f'<a class="gp-font {size_css} {klass}" href="{escape(url, quote=True)}">{shown}</a>'
     )
 
 
@@ -489,16 +543,11 @@ def _via(label: str, url: str = "") -> str:
     cleaned = " ".join(label.split())
     if not cleaned:
         return ""
-    style = (
-        f"display:inline-block;background:{_SOFT};color:{_INK2};"
-        f"font-family:{_MONO};font-size:10.5px;letter-spacing:.03em;border-radius:6px;"
-        f"padding:2px 6px;line-height:1.4;white-space:nowrap;text-decoration:none;"
-    )
     inner = f"via {escape(cleaned)}"
     if url:
-        tag = f'<a href="{escape(url, quote=True)}" style="{style}">{inner}</a>'
+        tag = f'<a class="gp-via" href="{escape(url, quote=True)}">{inner}</a>'
     else:
-        tag = f'<span style="{style}">{inner}</span>'
+        tag = f'<span class="gp-via">{inner}</span>'
     return f"{_gap(6)}{tag}"
 
 
@@ -512,10 +561,7 @@ def _linked_source(label: str, url: str) -> str:
     shown = escape(text)
     if not url:
         return shown
-    return (
-        f'<a href="{escape(url, quote=True)}" style="color:{_INK3};'
-        f'font-family:{_MONO};text-decoration:none;">{shown}</a>'
-    )
+    return f'<a class="gp-src" href="{escape(url, quote=True)}">{shown}</a>'
 
 
 def glance_lines(brief: Brief) -> list[str]:
@@ -544,10 +590,7 @@ def glance_lines(brief: Brief) -> list[str]:
 def _meta(text: str) -> str:
     if not text:
         return ""
-    return _p(
-        escape(text),
-        f"font-family:{_MONO};font-size:11.5px;line-height:1.5;color:{_INK3};",
-    )
+    return _p(escape(text), "gp-meta")
 
 
 def _date_label(day: date) -> str:
@@ -561,30 +604,31 @@ def _pad_card(frame: str) -> str:
             _CANVAS,
             _table(
                 _CANVAS,
-                _tr(_CANVAS, _td(_CANVAS, frame, align="center", style="padding:0;")),
+                _tr(_CANVAS, _td(_CANVAS, frame, align="center")),
                 width="100%",
                 extra="max-width:560px;",
             ),
             align="center",
-            style="padding:0 12px;",
+            css="gp-side",
         ),
         css="gp-page",
     )
 
 
 def _spacer(height: int, side: str = "20px") -> str:
+    side_css = "gp-edge" if side == "20px" else "gp-side"
     return _tr(
         _CANVAS,
         _td(
             _CANVAS,
             _table(
                 _CANVAS,
-                _tr(_CANVAS, _td(_CANVAS, _gap(height), style="padding:0;")),
+                _tr(_CANVAS, _td(_CANVAS, _gap(height))),
                 width="100%",
                 extra="max-width:560px;",
             ),
             align="center",
-            style=f"padding:0 {side};",
+            css=side_css,
         ),
         css="gp-page",
     )
@@ -594,54 +638,37 @@ def _band(chips_in: list[tuple[str, str]]) -> str:
     chips = []
     first = True
     for label, dot in chips_in:
-        weight = "500" if first else "400"
-        color = _INK if first else _INK2
-        fill = f"background:{_CARD};" if first else ""
+        klass = "gp-pill gp-pill-on" if first else "gp-pill gp-pill-off"
         chips.append(
-            f'<span style="display:inline-block;white-space:nowrap;font-family:{_FONT};'
-            f"font-size:11px;color:{color};font-weight:{weight};padding:5px 4px;border-radius:999px;"
-            f'{fill}">'
-            f'<span style="display:inline-block;width:5px;height:5px;border-radius:50%;'
-            f'background:{dot};margin:0 3px 1px 0;vertical-align:middle;"></span>'
+            f'<span class="{klass}">'
+            f'<span class="gp-dot" style="background-color:{dot};"></span>'
             f"{escape(label)}</span>"
         )
         first = False
     glass = (
-        f'<div class="gp-glass" style="color-scheme:light only;border-radius:18px;background:{_BAND};'
-        "background-color:rgba(238,242,250,.72);"
-        "background-image:linear-gradient(180deg,rgba(255,255,255,.78) 0%,rgba(255,255,255,.34) 52%,rgba(255,255,255,.5) 100%);"
-        "border:1px solid rgba(255,255,255,.92);"
-        "box-shadow:inset 0 1px 0 rgba(255,255,255,.95),0 10px 30px rgba(37,50,75,.07);"
-        "padding:8px 4px;-webkit-backdrop-filter:blur(14px) saturate(1.15);"
-        f'backdrop-filter:blur(14px) saturate(1.15);">'
-        f'<div style="line-height:1;text-align:center;">{"".join(chips)}</div></div>'
+        f'<div class="gp-glass" style="background-color:{_BAND};padding:8px 4px;">'
+        f'<div class="gp-center">{"".join(chips)}</div></div>'
     )
-    # Solid periwinkle behind the sheen so Gmail and Outlook keep a pill.
     inner = (
         f'<table role="presentation" align="center" cellpadding="0" cellspacing="0" border="0" '
-        f'{_paint(_BAND)}border-collapse:collapse;margin:0 auto;max-width:560px;border-radius:18px;" '
-        f'class="gp-glass">'
+        f'bgcolor="{_BAND}" class="gp-glass" '
+        f'style="background-color:{_BAND};border-collapse:collapse;margin:0 auto;max-width:560px;border-radius:18px;">'
         + _tr(
             _BAND,
             _td(
                 _BAND,
                 glass,
                 align="center",
-                style=(
-                    "color-scheme:light only;text-align:center;padding:0;border-radius:18px;"
-                    "background-image:linear-gradient(180deg,rgba(255,255,255,.78) 0%,rgba(255,255,255,.34) 52%,rgba(255,255,255,.5) 100%);"
-                ),
-                css="gp-glass",
+                css="gp-glass gp-center",
             ),
         )
         + "</table>"
     )
     column = (
         '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" '
-        f'{_paint(_CANVAS)}border-collapse:collapse;width:100%;">'
+        f'bgcolor="{_CANVAS}" style="background-color:{_CANVAS};border-collapse:collapse;">'
         "<tr>"
-        f'<td align="center" bgcolor="{_CANVAS}" style="background-color:{_CANVAS};background:{_CANVAS};'
-        'border:0;text-align:center;padding:0;">'
+        f'<td align="center" bgcolor="{_CANVAS}" style="background-color:{_CANVAS};">'
         f"{inner}</td></tr></table>"
     )
     return _tr(
@@ -650,13 +677,7 @@ def _band(chips_in: list[tuple[str, str]]) -> str:
             _CANVAS,
             column,
             align="center",
-            style=(
-                "color-scheme:light only;padding:6px 12px;text-align:center;"
-                "background-image:radial-gradient(70% 120% at 18% 50%,rgba(155,142,199,.20) 0%,rgba(155,142,199,0) 70%),"
-                "radial-gradient(70% 120% at 82% 50%,rgba(91,158,165,.16) 0%,rgba(91,158,165,0) 70%),"
-                "radial-gradient(60% 120% at 50% 50%,rgba(124,147,195,.16) 0%,rgba(124,147,195,0) 75%);"
-            ),
-            css="gp-band",
+            css="gp-band gp-center gp-side",
         ),
         css="gp-band",
     )
@@ -672,45 +693,37 @@ def _masthead(brief: Brief, subtitle: str, blink_src: str) -> str:
                 _mascot_img(blink_src, "the gist mascot", 46),
                 width="56",
                 valign="middle",
-                style="width:56px;vertical-align:middle;padding:0;",
+                css="gp-mid",
             )
             + _td(
                 _CANVAS,
-                _p(
-                    escape(_WORDMARK),
-                    f"font-size:42px;line-height:.98;font-weight:500;letter-spacing:-.04em;color:{_INK};"
-                    "white-space:nowrap;",
-                ),
+                _p(escape(_WORDMARK), "gp-word"),
                 valign="middle",
-                style="vertical-align:middle;padding:0;white-space:nowrap;",
+                css="gp-mid gp-nowrap",
             ),
         ),
     )
     tagline = ""
     text = " ".join(subtitle.split())
     if text:
-        tagline = (
-            _gap(10)
-            + f'<p class="tagline muted" style="font-family:{_FONT};margin:0;padding:0 0 0 56px;'
-            f'font-size:15px;line-height:1.45;color:{_INK2};">{escape(text)}</p>'
-        )
+        tagline = _gap(10) + f'<p class="tagline muted">{escape(text)}</p>'
     kicker = _p(
         escape(
             f"{_date_label(brief.edition_date)} · {_edition_kind(brief.edition_date)} · "
             f"{brief.read_time_minutes} min read"
         ),
-        f"font-family:{_MONO};font-size:10px;letter-spacing:.02em;text-transform:uppercase;color:{_INK2};white-space:nowrap;",
+        "gp-kicker",
     )
     block = _gap(30) + kicker + _gap(14) + wordmark + tagline + _gap(20)
     column = _table(
         _CANVAS,
-        _tr(_CANVAS, _td(_CANVAS, block, align="left", style=f"font-family:{_FONT};color:{_INK};padding:0;")),
+        _tr(_CANVAS, _td(_CANVAS, block, align="left", css="gp-font gp-ink")),
         width="100%",
         extra="max-width:560px;",
     )
     return _tr(
         _CANVAS,
-        _td(_CANVAS, column, align="center", style="padding:0 20px;"),
+        _td(_CANVAS, column, align="center", css="gp-edge"),
         css="gp-page",
     )
 
@@ -722,22 +735,24 @@ def _thirty(items: list[tuple[str, str, Story]]) -> str:
     for index, (headline, short, story) in enumerate(items):
         if index:
             chunks.append(_gap(14) + _rule() + _gap(14))
-        chunks.append(
-            _p(
-                _link(story.source_url, headline, ink=True, size="16px", weight="600"),
-                f"font-size:16px;line-height:1.35;font-weight:600;letter-spacing:-.01em;color:{_INK};",
-            )
-        )
+        chunks.append(_p(_link(story.source_url, headline, ink=True, size="16px", weight="600"), "gp-h16"))
         if short:
-            chunks.append(_gap(4) + _p(emphasize(short), f"font-size:14.5px;line-height:1.5;color:{_INK2};"))
+            chunks.append(_gap(4) + _p(emphasize(short), "gp-short"))
         via = _via(story.source_label, story.source_url)
         if via:
             chunks.append(via)
-    return _pad_card(_table(_CARD, _tr(_CARD, _td(_CARD, "".join(chunks), style=f"padding:0 18px 16px 18px;font-family:{_FONT};color:{_INK};")), css="gp-card", extra=f"max-width:560px;border:1px solid {_LINE};border-radius:18px;"))
+    return _pad_card(
+        _table(
+            _CARD,
+            _tr(_CARD, _td(_CARD, "".join(chunks), css="gp-pad gp-font gp-ink")),
+            css="gp-card",
+            extra=f"max-width:560px;border:1px solid {_LINE};border-radius:18px;",
+        )
+    )
 
 
 def _rule() -> str:
-    return f'<div style="height:0;line-height:0;font-size:0;border-top:1px solid {_HAIR};"></div>'
+    return '<div class="gp-rule"></div>'
 
 
 def _big(brief: Brief) -> str:
@@ -754,7 +769,7 @@ def _big(brief: Brief) -> str:
         body = f"{body} {extra}" if body else extra
     paragraphs = ""
     if body:
-        paragraphs = _gap(10) + _p(emphasize(body), f"font-size:15px;line-height:1.6;color:{_INK};")
+        paragraphs = _gap(10) + _p(emphasize(body), "gp-lead")
     why_box = ""
     if why:
         why_box = (
@@ -766,12 +781,11 @@ def _big(brief: Brief) -> str:
                     _td(
                         _SOFT,
                         _p(
-                            f'<span style="font-weight:600;color:{_PERI};">Why it matters. </span>'
+                            f'<span class="gp-take" style="color:{_PERI};">Why it matters. </span>'
                             f"{emphasize(why)}",
-                            f"font-size:14px;line-height:1.55;color:{_INK};",
+                            "gp-why",
                         ),
-                        style="border-radius:10px;padding:11px 14px;",
-                        css="gp-soft",
+                        css="gp-soft gp-whybox",
                     ),
                     css="gp-soft",
                 ),
@@ -780,13 +794,7 @@ def _big(brief: Brief) -> str:
         )
     quote = ""
     if copy.context:
-        quote = (
-            _gap(12)
-            + _p(
-                emphasize(copy.context),
-                f"font-size:15px;line-height:1.5;color:{_INK2};border-left:2px solid {_PERI};padding-left:12px;",
-            )
-        )
+        quote = _gap(12) + _p(emphasize(copy.context), "gp-quote")
     pieces: list[str] = []
     source_label = _linked_source(lead.source_label, lead.source_url)
     if source_label:
@@ -796,23 +804,19 @@ def _big(brief: Brief) -> str:
     original = ""
     if lead.source_url:
         original = (
-            f' · <a href="{escape(lead.source_url, quote=True)}" style="color:{_PERI};'
-            f'text-decoration:underline;text-decoration-color:{_PERI}66;text-underline-offset:3px;">'
+            f' · <a class="gp-more" href="{escape(lead.source_url, quote=True)}">'
             "Read the original</a>"
         )
     source_line = ""
     if source or original:
         source_line = _gap(12) + _p(
             f"{source}{original}" if source else original.lstrip(" · "),
-            f"font-family:{_MONO};font-size:11.5px;line-height:1.5;color:{_INK3};",
+            "gp-meta",
         )
     kind = _edition_kind(brief.edition_date)
     body_html = (
         _card_head("story", "Big story", kind, _SOFT)
-        + _p(
-            escape(lead.title),
-            f"font-size:21px;line-height:1.25;font-weight:500;letter-spacing:-.02em;color:{_INK};",
-        )
+        + _p(escape(lead.title), "gp-h21")
         + paragraphs
         + why_box
         + quote
@@ -821,7 +825,7 @@ def _big(brief: Brief) -> str:
     return _pad_card(
         _table(
             _CARD,
-            _tr(_CARD, _td(_CARD, body_html, style=f"padding:0 18px 16px 18px;font-family:{_FONT};color:{_INK};")),
+            _tr(_CARD, _td(_CARD, body_html, css="gp-pad gp-font gp-ink")),
             css="gp-card",
             extra=f"max-width:560px;border:1px solid {_LINE};border-radius:18px;",
         )
@@ -842,15 +846,9 @@ def _hit(
         tags += " &nbsp;" + extra_tag
     parts = [f'<div style="line-height:1;">{tags}</div>', _gap(7), title_html]
     if body:
-        parts.append(_gap(6) + _p(emphasize(body), f"font-size:14.5px;line-height:1.6;color:{_INK2};"))
+        parts.append(_gap(6) + _p(emphasize(body), "gp-copy"))
     if meta_html:
-        parts.append(
-            _gap(7)
-            + _p(
-                meta_html,
-                f"font-family:{_MONO};font-size:11.5px;line-height:1.5;color:{_INK3};",
-            )
-        )
+        parts.append(_gap(7) + _p(meta_html, "gp-meta"))
     elif meta:
         parts.append(_gap(7) + _meta(meta))
     return "".join(parts)
@@ -865,7 +863,7 @@ def _model_hit(release: ModelRelease) -> str:
     blurb = dedupe_sentences(release.blurb)
     line = note or blurb
     if line:
-        take = f'<span style="font-weight:600;color:{accent};">Take. </span>{emphasize(line)}'
+        take = f'<span class="gp-take" style="color:{accent};">Take. </span>{emphasize(line)}'
     bits: list[str] = []
     if release.maker:
         bits.append(release.maker)
@@ -878,39 +876,29 @@ def _model_hit(release: ModelRelease) -> str:
         price.append(f"{release.output_per_million} out")
     if price:
         bits.append(" / ".join(price) + " per 1M tokens")
-    title = _p(
-        escape(release.name),
-        f"font-size:15.5px;line-height:1.35;font-weight:500;color:{_INK};",
-    )
+    title = _p(escape(release.name), "gp-model")
     meta = " · ".join(bits)
     block = _hit(kind, kind_bg, title, "", "")
     if meta:
         block += _gap(4) + _meta(meta)
     if take:
-        block += _gap(5) + _p(take, f"font-size:14.5px;line-height:1.55;color:{_INK2};")
+        block += _gap(5) + _p(take, "gp-short")
     return block
 
 
 def _compare_line() -> str:
     return _p(
         "Compare them on "
-        f'<a href="{escape(LMARENA_URL, quote=True)}" style="color:{_PERI};text-decoration:none;">LMArena</a>'
+        f'<a href="{escape(LMARENA_URL, quote=True)}">LMArena</a>'
         " and "
-        f'<a href="{escape(ARTIFICIAL_ANALYSIS_URL, quote=True)}" style="color:{_PERI};text-decoration:none;">Artificial Analysis</a>.',
-        f"font-size:13px;line-height:1.5;color:{_INK3};",
+        f'<a href="{escape(ARTIFICIAL_ANALYSIS_URL, quote=True)}">Artificial Analysis</a>.',
+        "gp-cmp",
     )
 
 
 def _model_mark() -> str:
-    image = (
-        f'<img alt="" height="16" width="16" src="{escape(MODEL_SRC, quote=True)}" '
-        f'style="display:block;width:16px;height:16px;border:0;margin:7px auto;">'
-    )
-    return (
-        f'<span style="display:inline-block;width:30px;height:30px;border-radius:9px;'
-        f"background:#e3e5f6;background-color:#e3e5f6;{_ICON_SHEEN}"
-        f'text-align:center;line-height:28px;vertical-align:middle;">{image}</span>'
-    )
+    image = _img(asset_url(MODEL_FILE), "", 16, 16)
+    return f'<span class="gp-ico" style="background-color:#e3e5f6;">{image}</span>'
 
 
 def _join_blocks(blocks: list[str]) -> str:
@@ -929,22 +917,15 @@ def _count_label(count: int, noun: str) -> str:
 
 
 def _chevron() -> str:
-    """CSS shape, hidden unless the client keeps the style block. Gmail drops that block."""
+    """CSS chevron. Hidden inline so a client that ignores the style block stays tidy."""
 
     return (
-        '<span class="gp-chev" aria-hidden="true" style="display:none;width:7px;height:7px;'
-        "margin-left:8px;border-right:1.5px solid #6f7685;border-bottom:1.5px solid #6f7685;"
-        'transform:rotate(45deg);vertical-align:middle;"></span>'
+        '<span class="gp-chev" aria-hidden="true" style="display:none;"></span>'
     )
 
 
 def _summary_meta(count: str) -> str:
-    label = (
-        f'<span style="font-family:{_FONT};font-size:12px;line-height:1.2;color:{_INK3};'
-        f'white-space:nowrap;vertical-align:middle;">{escape(count)}</span>'
-        if count
-        else ""
-    )
+    label = f'<span class="gp-count">{escape(count)}</span>' if count else ""
     return label + _chevron()
 
 
@@ -975,15 +956,15 @@ def _fold_card(
         compact=True,
         trailing=_summary_meta(count),
     )
-    summary = f'<summary style="list-style:none;display:block;cursor:pointer;">{head}</summary>'
-    story = f'<div style="padding:2px 0 14px;">{body}</div>'
-    details = f'<details class="gp-fold" style="margin:0;">{summary}{story}</details>'
+    summary = f'<summary class="gp-sum">{head}</summary>'
+    story = f'<div class="gp-foldbody">{body}</div>'
+    details = f'<details class="gp-fold">{summary}{story}</details>'
     return _pad_card(
         _table(
             _CARD,
             _tr(
                 _CARD,
-                _td(_CARD, details, style=f"padding:0 16px;font-family:{_FONT};color:{_INK};"),
+                _td(_CARD, details, css="gp-foldpad gp-font gp-ink"),
             ),
             css="gp-card",
             extra=f"max-width:560px;border:1px solid {_LINE};border-radius:18px;",
@@ -1026,20 +1007,14 @@ def _story_body(story: Story) -> str:
         body = f"{body} {why}" if body else why
     title = _p(
         _link(story.source_url, story.title, ink=False, size="17px", weight="500"),
-        f"font-size:17px;line-height:1.34;font-weight:500;letter-spacing:-.02em;color:{_INK};",
+        "gp-h17",
     )
     parts = [title]
     if body:
-        parts.append(_gap(6) + _p(emphasize(body), f"font-size:14.5px;line-height:1.6;color:{_INK2};"))
+        parts.append(_gap(6) + _p(emphasize(body), "gp-copy"))
     source = _linked_source(story.source_label, story.source_url)
     if source:
-        parts.append(
-            _gap(7)
-            + _p(
-                source,
-                f"font-family:{_MONO};font-size:11.5px;line-height:1.5;color:{_INK3};",
-            )
-        )
+        parts.append(_gap(7) + _p(source, "gp-meta"))
     return "".join(parts)
 
 
@@ -1121,7 +1096,7 @@ def _berlin_card(brief: Brief) -> tuple[str, str, str, str]:
     for event in brief.luma_events:
         title = _p(
             _link(event.url, event.title, ink=False, size="17px", weight="500"),
-            f"font-size:17px;line-height:1.34;font-weight:500;letter-spacing:-.02em;color:{_INK};",
+            "gp-h17",
         )
         detail = " · ".join(part for part in (event.when, event.category) if part)
         meta = " ".join(part for part in (str(event.day), event.month) if part)
@@ -1152,7 +1127,7 @@ def _pulse_card(brief: Brief) -> tuple[str, str, str, str]:
             bits.append(escape(f"{item.comments} {unit}"))
         heading = _p(
             _link(item.url, item.title, ink=False, size="15.5px", weight="500"),
-            f"font-size:15.5px;line-height:1.4;font-weight:500;color:{_INK};",
+            "gp-pulse",
         )
         blocks.append(
             _story_bits(heading, "", "", meta_html=" · ".join(bit for bit in bits if bit))
@@ -1170,15 +1145,9 @@ def _pulse_card(brief: Brief) -> tuple[str, str, str, str]:
 def _story_bits(title_html: str, body: str, meta: str, meta_html: str = "") -> str:
     parts = [title_html]
     if body:
-        parts.append(_gap(6) + _p(emphasize(body), f"font-size:14.5px;line-height:1.6;color:{_INK2};"))
+        parts.append(_gap(6) + _p(emphasize(body), "gp-copy"))
     if meta_html:
-        parts.append(
-            _gap(7)
-            + _p(
-                meta_html,
-                f"font-family:{_MONO};font-size:11.5px;line-height:1.5;color:{_INK3};",
-            )
-        )
+        parts.append(_gap(7) + _p(meta_html, "gp-meta"))
     elif meta:
         parts.append(_gap(7) + _meta(meta))
     return "".join(parts)
@@ -1210,15 +1179,12 @@ def _change_html(change: str) -> str:
     if not text or "%" not in text:
         return ""
     if text.startswith("-"):
-        color = _DOWN
+        klass = "gp-down"
     elif text.startswith("+") and not text.startswith("+0.00"):
-        color = _UP
+        klass = "gp-up"
     else:
-        color = _INK3
-    return (
-        f' <span style="font-family:{_MONO};font-size:12px;font-weight:500;color:{color};'
-        f'font-variant-numeric:tabular-nums;white-space:nowrap;">{escape(text)}</span>'
-    )
+        klass = "gp-flat"
+    return f' <span class="gp-chg {klass}">{escape(text)}</span>'
 
 
 def _numbers(figures: tuple[Figure, ...], note: str) -> str:
@@ -1231,23 +1197,20 @@ def _numbers(figures: tuple[Figure, ...], note: str) -> str:
         small = ""
         if kind:
             small = "&nbsp;" + _chip(kind, _KIND_BG.get(kind, _SOFT))
-        border = f"border-top:1px solid {_HAIR};" if index else ""
+        pad = "gp-numline" if index else "gp-numpad"
         rows.append(
             _tr(
                 _CARD,
                 _td(
                     _CARD,
-                    f'<span style="font-family:{_FONT};font-size:15px;color:{_INK2};">{escape(label)}</span>{small}',
-                    style=f"padding:12px 18px;{border}",
+                    f'<span class="gp-num">{escape(label)}</span>{small}',
+                    css=pad,
                 )
                 + _td(
                     _CARD,
-                    escape(figure.value) + _change_html(figure.change),
+                    f'<span class="gp-val">{escape(figure.value)}</span>' + _change_html(figure.change),
                     align="right",
-                    style=(
-                        f"padding:12px 18px;text-align:right;font-family:{_MONO};font-size:14px;"
-                        f"font-weight:500;color:{_INK};font-variant-numeric:tabular-nums;white-space:nowrap;{border}"
-                    ),
+                    css=f"gp-right gp-nowrap {pad}",
                 ),
             )
         )
@@ -1256,24 +1219,34 @@ def _numbers(figures: tuple[Figure, ...], note: str) -> str:
     note_html = ""
     if bits:
         note_html = (
-            f'<div style="border-top:1px solid {_HAIR};padding:10px 18px 0;font-family:{_MONO};'
-            f'font-size:11.5px;line-height:1.5;color:{_INK3};">{escape(" ".join(bits))}</div>'
+            f'<div class="gp-meta gp-note">{escape(" ".join(bits))}</div>'
         )
     head = (
-        '<div style="padding:16px 18px 12px;">'
+        '<div class="gp-numhead">'
         + _table(
             _CARD,
             _tr(
                 _CARD,
-                _td(_CARD, _icon("numbers"), width="30", valign="middle", style="width:30px;vertical-align:middle;padding:0 8px 0 0;")
+                _td(
+                    _CARD,
+                    _icon("numbers"),
+                    width="30",
+                    valign="middle",
+                    css="gp-mid gp-iconcell",
+                )
                 + _td(
                     _CARD,
-                    f'<span id="numbers" style="font-family:{_FONT};font-size:20px;line-height:1.2;font-weight:500;'
-                    f"letter-spacing:-.02em;color:{_INK};white-space:nowrap;\">Numbers</span>",
+                    '<span id="numbers" class="gp-font gp-title">Numbers</span>',
                     valign="middle",
-                    style="vertical-align:middle;padding:0;white-space:nowrap;",
+                    css="gp-mid gp-nowrap",
                 )
-                + _td(_CARD, _chip("Figures", "#ddeaf0"), align="right", valign="middle", style="vertical-align:middle;text-align:right;padding:0 0 0 8px;"),
+                + _td(
+                    _CARD,
+                    _chip("Figures", "#ddeaf0"),
+                    align="right",
+                    valign="middle",
+                    css="gp-mid gp-right gp-tagcell",
+                ),
             ),
         )
         + "</div>"
@@ -1282,7 +1255,7 @@ def _numbers(figures: tuple[Figure, ...], note: str) -> str:
     return _pad_card(
         _table(
             _CARD,
-            _tr(_CARD, _td(_CARD, body, style="padding:0;")),
+            _tr(_CARD, _td(_CARD, body)),
             css="gp-card",
             extra=f"max-width:560px;border:1px solid {_LINE};border-radius:18px;",
         )
@@ -1302,18 +1275,10 @@ def _worth(sections: tuple[Section, ...], lead: Story) -> str:
             rows.append(
                 _p(
                     _link(story.source_url, story.title, ink=False, size="18px", weight="500"),
-                    f"font-size:18px;line-height:1.32;font-weight:500;letter-spacing:-.02em;color:{_INK};",
+                    "gp-h18",
                 )
-                + (_gap(6) + _p(emphasize(copy.summary), f"font-size:14.5px;line-height:1.6;color:{_INK2};") if copy.summary else "")
-                + (
-                    _gap(7)
-                    + _p(
-                        source,
-                        f"font-family:{_MONO};font-size:11.5px;line-height:1.5;color:{_INK3};",
-                    )
-                    if source
-                    else ""
-                )
+                + (_gap(6) + _p(emphasize(copy.summary), "gp-copy") if copy.summary else "")
+                + (_gap(7) + _p(source, "gp-meta") if source else "")
             )
     if not rows:
         return ""
@@ -1336,45 +1301,54 @@ def _footer(brief: Brief, wave_src: str) -> str:
                 _mascot_img(wave_src, "the gist mascot waving", 32),
                 width="42",
                 valign="middle",
-                style="width:42px;vertical-align:middle;padding:0;",
+                css="gp-mid",
             )
             + _td(
                 _CANVAS,
-                _p(
-                    "That's it for today.",
-                    f"font-size:18px;font-weight:500;letter-spacing:-.02em;color:{_INK};",
-                )
+                _p("That's it for today.", "gp-foot")
                 + _p(
                     escape(f"{_WORDMARK} · {_date_label(brief.edition_date)}"),
-                    f"font-family:{_MONO};font-size:11.5px;color:{_INK3};",
+                    "gp-meta",
                 ),
                 valign="middle",
-                style="vertical-align:middle;padding:0;",
+                css="gp-mid",
             ),
         ),
     )
     block = _gap(40) + _rule() + _gap(22) + row + _gap(48)
     column = _table(
         _CANVAS,
-        _tr(_CANVAS, _td(_CANVAS, block, align="left", style=f"font-family:{_FONT};color:{_INK};padding:0;")),
+        _tr(_CANVAS, _td(_CANVAS, block, align="left", css="gp-font gp-ink")),
         width="100%",
         extra="max-width:560px;",
     )
     return _tr(
         _CANVAS,
-        _td(_CANVAS, column, align="center", style="padding:0 20px;"),
+        _td(_CANVAS, column, align="center", css="gp-edge"),
         css="gp-page",
     )
+
+
+def _short_lines(html: str) -> str:
+    """Break adjacent tags onto separate lines so quoted-printable stays small."""
+
+    return html.replace("><", ">\n<")
 
 
 def render_email(
     brief: Brief,
     *,
     subtitle: str = DEFAULT_SUBTITLE,
-    blink_src: str = BLINK_SRC,
-    wave_src: str = WAVE_SRC,
+    blink_src: str = "",
+    wave_src: str = "",
+    asset_base_url: str = DEFAULT_ASSET_BASE_URL,
 ) -> str:
     """Single-column Direction B brief. Inline colors carry the light design."""
+
+    global _ASSET_BASE
+    _ASSET_BASE = (asset_base_url or DEFAULT_ASSET_BASE_URL).rstrip("/")
+    blink = blink_src or asset_url(BLINK_FILE)
+    wave = wave_src or asset_url(WAVE_FILE)
 
     demo = brief.public_demo
     figures = _EXAMPLE_FIGURES if demo else brief.figures
@@ -1391,7 +1365,7 @@ def render_email(
     for _anchor, title, accent, _html in topics:
         chips.append((title, accent))
     blocks = [
-        _masthead(brief, subtitle, blink_src),
+        _masthead(brief, subtitle, blink),
         _band(chips),
         _spacer(18),
     ]
@@ -1407,10 +1381,10 @@ def render_email(
         if index:
             blocks.append(_spacer(18))
         blocks.append(block)
-    blocks.append(_footer(brief, wave_src))
+    blocks.append(_footer(brief, wave))
     preheader = escape(takeaways[0][0]) if takeaways else escape(brief.lead_story.title)
     page = _table(_CANVAS, "".join(blocks), css="gp-page", width="100%")
-    return (
+    html = (
         "<!doctype html>\n"
         f'<html lang="en" style="color-scheme:light only;background:{_CANVAS};">\n'
         "<head>\n"
@@ -1420,7 +1394,7 @@ def render_email(
         '  <meta name="color-scheme" content="light only">\n'
         '  <meta name="supported-color-schemes" content="light">\n'
         f"  <title>{escape(_WORDMARK)}</title>\n"
-        f"  <style type=\"text/css\">{_HEAD_CSS}</style>\n"
+        f'  <style type="text/css">{_HEAD_CSS}</style>\n'
         "</head>\n"
         f'<body bgcolor="{_CANVAS}" class="body" style="margin:0;padding:0;background:{_CANVAS};'
         f'background-color:{_CANVAS};color:{_INK};">\n'
@@ -1429,3 +1403,4 @@ def render_email(
         f"{page}\n"
         "</body>\n</html>\n"
     )
+    return _short_lines(html)

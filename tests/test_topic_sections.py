@@ -6,7 +6,7 @@ import re
 import unittest
 from datetime import date
 
-from newsletter_brief.email_html import MODEL_SRC, _count_label, related_images, render_email
+from newsletter_brief.email_html import MODEL_SRC, _count_label, render_email
 from newsletter_brief.inbox import trim_to_budget
 from newsletter_brief.models import Brief, Figure, NewsletterItem, Section, Story
 from newsletter_brief.synthesis import EDITION_INSTRUCTIONS
@@ -33,7 +33,7 @@ class TopicSectionTests(unittest.TestCase):
         self.assertIn("<summary", html)
         self.assertNotRegex(html, r"<details[^>]*\sopen\b")
         self.assertIn("::-webkit-details-marker", html)
-        self.assertIn("list-style:none", html)
+        self.assertIn("list-style: none", html)
         self.assertIn(">Politics<", html)
         self.assertIn(">AI<", html)
         self.assertIn("1 story", html)
@@ -50,12 +50,12 @@ class TopicSectionTests(unittest.TestCase):
             return html[start : html.find("</details>", start)]
 
         politics = card('id="sec-5"')
-        self.assertIn("cid:icon-pol", politics)
-        self.assertNotIn("cid:icon-hits", politics)
+        self.assertIn("icon-pol.png", politics)
+        self.assertNotIn("icon-hits.png", politics)
         self.assertNotIn("<svg", politics)
         read = card('id="read"')
-        self.assertIn("cid:icon-read", read)
-        self.assertNotIn("cid:icon-vc", read)
+        self.assertIn("icon-read.png", read)
+        self.assertNotIn("icon-vc.png", read)
         self.assertNotIn("<svg", read)
         self.assertIn("1 story", politics)
         self.assertEqual("3 stories", _count_label(3, "story"))
@@ -145,17 +145,14 @@ class TopicSectionTests(unittest.TestCase):
         self.assertNotIn("🔮", html)
         self.assertNotIn("🧪", html)
 
-    def test_model_icon_is_a_png_attachment(self) -> None:
+    def test_model_icon_is_a_hosted_png(self) -> None:
         from pathlib import Path
 
-        path = Path(__file__).resolve().parents[1] / "newsletter_brief" / "assets" / "model-mania.png"
+        path = Path(__file__).resolve().parents[1] / "docs" / "assets" / "email" / "model-mania.png"
         data = path.read_bytes()
         self.assertTrue(data.startswith(b"\x89PNG"))
-        html = f'<img src="{MODEL_SRC}">'
-        images = related_images(html)
-        self.assertEqual(("model-mania-icon",), tuple(item[0] for item in images))
-        self.assertEqual("png", images[0][2])
-        self.assertEqual(path, images[0][1])
+        self.assertTrue(MODEL_SRC.endswith("/model-mania.png"))
+        self.assertTrue(MODEL_SRC.startswith("https://"))
 
     def test_the_prompt_asks_for_every_named_section(self) -> None:
         self.assertIn("Do not drop a named section", EDITION_INSTRUCTIONS)

@@ -430,7 +430,11 @@ def _run(
             recipient=config.delivery.to,
             sender_name=config.delivery.sender_name or config.title,
             subject=subject_line(brief, title=config.title),
-            html=render_email(brief, subtitle=config.subtitle),
+            html=render_email(
+                brief,
+                subtitle=config.subtitle,
+                asset_base_url=config.delivery.asset_base_url,
+            ),
             client_factory=smtp_factory,
             bcc=config.delivery.bcc,
         )

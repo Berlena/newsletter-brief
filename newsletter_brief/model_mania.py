@@ -79,6 +79,8 @@ _ATTRIBUTION = re.compile(
     re.IGNORECASE,
 )
 _URL_IN_TEXT = re.compile(r"https://[^\s<>\"']+")
+_TRAILING_ELLIPSIS = re.compile(r"(?:\.\.\.|…)\s*$")
+_SENTENCE_SPLIT = re.compile(r"(?<=[.!?])\s+")
 _HF_ID = re.compile(r"^[\w.-]+/[\w.-]+$")
 _MAKERS = {
     "openai": "OpenAI",
@@ -237,10 +239,26 @@ def _is_text_model(model_id: str, modality: str, architecture: object = None) ->
     return True
 
 
+def _complete_blurb(text: str) -> str:
+    """Drop an unfinished trailing sentence when the catalog ends mid-thought."""
+
+    cleaned = " ".join(text.split())
+    if not cleaned or _TRAILING_ELLIPSIS.search(cleaned) is None:
+        return cleaned
+    parts = [part.strip() for part in _SENTENCE_SPLIT.split(cleaned) if part.strip()]
+    if len(parts) <= 1:
+        stripped = _TRAILING_ELLIPSIS.sub("", cleaned).rstrip(" .")
+        if stripped and stripped[-1] not in ".!?":
+            return stripped + "."
+        return stripped or cleaned
+    kept = parts[:-1]
+    return " ".join(kept) if kept else cleaned
+
+
 def _safe_blurb(value: object) -> str:
     if not isinstance(value, str):
         return ""
-    cleaned = dedupe_sentences(value)
+    cleaned = _complete_blurb(dedupe_sentences(value))
     if not cleaned or _PLUMBING.search(cleaned):
         return ""
     return cleaned[:600]

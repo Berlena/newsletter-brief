@@ -66,13 +66,13 @@ class MailerTests(unittest.TestCase):
         self.assertNotIn("mailbox-secret-value", "\n".join(records))
         self.assertNotIn("Content-ID", rendered)
 
-    def test_mascot_gifs_are_inline_when_the_html_asks_for_them(self) -> None:
+    def test_hosted_images_are_not_attached(self) -> None:
         from newsletter_brief.email_html import BLINK_SRC, WAVE_SRC
 
         fake = FakeSMTP()
         html = (
-            f'<img src="{BLINK_SRC}" width="46" height="46" alt="the gist mascot">'
-            f'<img src="{WAVE_SRC}" width="32" height="32" alt="the gist mascot waving">'
+            f'<img src="{BLINK_SRC}" width="46" height="46" alt="the gist mascot" style="display:block;border:0;">'
+            f'<img src="{WAVE_SRC}" width="32" height="32" alt="the gist mascot waving" style="display:block;border:0;">'
         )
         send_brief(
             host="smtp.example",
@@ -85,11 +85,15 @@ class MailerTests(unittest.TestCase):
             client_factory=lambda host, port: fake,
         )
         rendered = fake.message.as_string()
-        self.assertIn("Content-ID: <gist-mascot-blink>", rendered)
-        self.assertIn("Content-ID: <gist-mascot-waving>", rendered)
-        self.assertIn("gist-mascot-blink.gif", rendered)
-        self.assertIn("gist-mascot-waving.gif", rendered)
-        self.assertIn(BLINK_SRC, rendered)
+        html_part = fake.message.get_body(preferencelist=("html",))
+        decoded = html_part.get_content() if html_part is not None else ""
+        self.assertIn("multipart/alternative", rendered)
+        self.assertNotIn("Content-ID", rendered)
+        self.assertNotIn("Content-Disposition", rendered)
+        self.assertNotIn("image/gif", rendered)
+        self.assertNotIn("image/png", rendered)
+        self.assertNotIn("multipart/related", rendered)
+        self.assertIn(BLINK_SRC, decoded)
 
     def test_bcc_is_set_without_replacing_the_to_address(self) -> None:
         fake = FakeSMTP()

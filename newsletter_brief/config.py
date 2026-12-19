@@ -13,6 +13,8 @@ from newsletter_brief.figures import SUPPORTED_FIGURE_RE
 from newsletter_brief.inbox import _blocked_host
 from newsletter_brief.presentation import DEFAULT_SUBTITLE
 
+DEFAULT_ASSET_BASE_URL = "https://berlena.github.io/newsletter-brief/assets/email"
+
 _FORBIDDEN_KEYS = {
     "password",
     "passwd",
@@ -119,6 +121,7 @@ class DeliveryConfig:
     to: str
     bcc: tuple[str, ...] = ()
     sender_name: str = ""
+    asset_base_url: str = DEFAULT_ASSET_BASE_URL
 
 
 @dataclass(frozen=True, slots=True)
@@ -797,7 +800,15 @@ def _delivery(value: Any, mailbox_user: str) -> DeliveryConfig:
         return DeliveryConfig(enabled=False, smtp_host="", smtp_port=587, to=mailbox_user)
     if not isinstance(value, dict):
         raise ConfigError("delivery must be a table")
-    extra = set(value) - {"enabled", "smtp_host", "smtp_port", "to", "bcc", "sender_name"}
+    extra = set(value) - {
+        "enabled",
+        "smtp_host",
+        "smtp_port",
+        "to",
+        "bcc",
+        "sender_name",
+        "asset_base_url",
+    }
     if extra:
         raise ConfigError("unknown fields in delivery: " + ", ".join(sorted(extra)))
     enabled = value.get("enabled", False)
@@ -829,6 +840,9 @@ def _delivery(value: Any, mailbox_user: str) -> DeliveryConfig:
             sender_name = ""
         else:
             sender_name = _text(raw_name, "delivery.sender_name", maximum=80)
+    asset_base_url = DEFAULT_ASSET_BASE_URL
+    if "asset_base_url" in value:
+        asset_base_url = _asset_base_url(value.get("asset_base_url"))
     return DeliveryConfig(
         enabled=enabled,
         smtp_host=smtp_host,
@@ -836,7 +850,20 @@ def _delivery(value: Any, mailbox_user: str) -> DeliveryConfig:
         to=recipient,
         bcc=bcc,
         sender_name=sender_name,
+        asset_base_url=asset_base_url,
     )
+
+
+def _asset_base_url(value: Any) -> str:
+    url = _text(value, "delivery.asset_base_url", maximum=300).rstrip("/")
+    parsed = urlsplit(url)
+    if parsed.scheme != "https" or not parsed.hostname:
+        raise ConfigError("delivery.asset_base_url must be an https URL")
+    if parsed.username or parsed.password:
+        raise ConfigError("delivery.asset_base_url must not contain credentials")
+    if _blocked_host(parsed.hostname):
+        raise ConfigError("delivery.asset_base_url must be a public https URL")
+    return url
 
 
 def _flag(value: Any, path: str) -> bool:
