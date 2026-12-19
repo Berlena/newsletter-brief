@@ -22,7 +22,7 @@ from newsletter_brief.inbox import (
     trim_to_budget,
 )
 from newsletter_brief.luma import events_from_email, events_from_text
-from newsletter_brief.mailer import send_brief
+from newsletter_brief.mailer import send_brief, subject_line
 from newsletter_brief.model_mania import bind_notes, fetch_model_releases
 from newsletter_brief.models import Brief, LumaEvent, NewsletterFeed, NewsletterItem, Story
 from newsletter_brief.pulse import fetch_pulse
@@ -428,7 +428,8 @@ def _run(
             user=config.mailbox.user,
             password=password,
             recipient=config.delivery.to,
-            subject=config.title,
+            sender_name=config.delivery.sender_name or config.title,
+            subject=subject_line(brief, title=config.title),
             html=render_email(brief, subtitle=config.subtitle),
             client_factory=smtp_factory,
             bcc=config.delivery.bcc,
@@ -481,4 +482,10 @@ def _luma_events(
 
 
 def _trim_total(items: list[NewsletterItem], max_total_chars: int) -> tuple[list[NewsletterItem], bool]:
+    """Drop stories that would pass the total text cap.
+
+    ``max_total_chars`` of 0 keeps every story and does not report a trim.
+    Otherwise the trim keeps one item from each section before it fills the rest.
+    """
+
     return trim_to_budget(items, max_total_chars)

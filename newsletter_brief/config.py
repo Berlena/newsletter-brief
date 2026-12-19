@@ -118,6 +118,7 @@ class DeliveryConfig:
     smtp_port: int
     to: str
     bcc: tuple[str, ...] = ()
+    sender_name: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -216,6 +217,18 @@ def _whole(value: Any, path: str, *, minimum: int, maximum: int) -> int:
     if not minimum <= value <= maximum:
         raise ConfigError(f"{path} must be between {minimum} and {maximum}")
     return value
+
+
+def _cap(value: Any, path: str, *, minimum: int, maximum: int) -> int:
+    """A positive cap, or 0 to turn that cap off. Negatives stay rejected."""
+
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise ConfigError(f"{path} must be a whole number")
+    if value == 0 or minimum <= value <= maximum:
+        return value
+    raise ConfigError(
+        f"{path} must be 0 (no cap) or between {minimum} and {maximum}"
+    )
 
 
 def _reject_forbidden(value: Any, path: str) -> None:
@@ -372,16 +385,16 @@ def load_config(path: Path) -> AppConfig:
         output_path=output_path,
         title=title,
         delivery=delivery,
-        max_messages=_whole(
+        max_messages=_cap(
             limits.get("max_messages", 48), "limits.max_messages", minimum=1, maximum=100
         ),
-        max_chars_per_message=_whole(
+        max_chars_per_message=_cap(
             limits.get("max_chars_per_message", 20_000),
             "limits.max_chars_per_message",
             minimum=500,
             maximum=100_000,
         ),
-        max_total_chars=_whole(
+        max_total_chars=_cap(
             limits.get("max_total_chars", 120_000),
             "limits.max_total_chars",
             minimum=1_000,
@@ -784,7 +797,7 @@ def _delivery(value: Any, mailbox_user: str) -> DeliveryConfig:
         return DeliveryConfig(enabled=False, smtp_host="", smtp_port=587, to=mailbox_user)
     if not isinstance(value, dict):
         raise ConfigError("delivery must be a table")
-    extra = set(value) - {"enabled", "smtp_host", "smtp_port", "to", "bcc"}
+    extra = set(value) - {"enabled", "smtp_host", "smtp_port", "to", "bcc", "sender_name"}
     if extra:
         raise ConfigError("unknown fields in delivery: " + ", ".join(sorted(extra)))
     enabled = value.get("enabled", False)
@@ -809,12 +822,20 @@ def _delivery(value: Any, mailbox_user: str) -> DeliveryConfig:
     if len(hidden) > 20:
         raise ConfigError("delivery.bcc must contain at most 20 addresses")
     bcc = tuple(_address(item, f"delivery.bcc[{index}]") for index, item in enumerate(hidden))
+    sender_name = ""
+    if "sender_name" in value:
+        raw_name = value.get("sender_name")
+        if isinstance(raw_name, str) and not raw_name.strip():
+            sender_name = ""
+        else:
+            sender_name = _text(raw_name, "delivery.sender_name", maximum=80)
     return DeliveryConfig(
         enabled=enabled,
         smtp_host=smtp_host,
         smtp_port=smtp_port,
         to=recipient,
         bcc=bcc,
+        sender_name=sender_name,
     )
 
 

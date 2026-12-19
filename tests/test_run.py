@@ -15,7 +15,8 @@ from unittest.mock import patch
 
 from newsletter_brief.cli import main
 from newsletter_brief.config import load_config
-from newsletter_brief.run import TEXT_CAP_NOTICE, run_brief
+from newsletter_brief.models import NewsletterItem
+from newsletter_brief.run import TEXT_CAP_NOTICE, _trim_total, run_brief
 from own_inbox_samples import (
     MODEL_NUMBER,
     SAMPLE_CONFIG,
@@ -585,6 +586,25 @@ class RunTests(unittest.TestCase):
         self.assertIn("library budget", sent[0].casefold())
         self.assertNotIn("long-note", html)
         self.assertNotIn("long-note", sent[0])
+
+    def test_zero_total_cap_does_not_drop_stories_or_count_as_trimmed(self) -> None:
+        items = [
+            NewsletterItem(
+                item_id=f"m{index}",
+                publication="Harbor Daily",
+                topic="City",
+                title=f"Story {index}",
+                excerpt="x" * 80,
+                source_url=f"https://harbor-daily.example/story-{index}",
+            )
+            for index in range(41)
+        ]
+        kept, trimmed = _trim_total(items, 0)
+        self.assertEqual(41, len(kept))
+        self.assertFalse(trimmed)
+        short, was_trimmed = _trim_total(items, 1000)
+        self.assertLess(len(short), 41)
+        self.assertTrue(was_trimmed)
 
 
 if __name__ == "__main__":

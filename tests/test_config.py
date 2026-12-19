@@ -42,6 +42,10 @@ class ConfigTests(unittest.TestCase):
             ("berlin", "startups", "technology", "programming"),
             config.pulse.subreddits,
         )
+        self.assertEqual(0, config.max_messages)
+        self.assertEqual(0, config.max_chars_per_message)
+        self.assertEqual(0, config.max_total_chars)
+        self.assertEqual("", config.delivery.sender_name)
 
     def test_subtitle_defaults_and_an_empty_string_is_kept(self) -> None:
         base = """
@@ -300,6 +304,60 @@ subreddits = ["berlin", "startups"]
         bad = text.replace('subreddits = ["berlin", "startups"]', 'subreddits = ["not a name"]')
         with self.assertRaisesRegex(ConfigError, "subreddit"):
             load_config(self._write(bad))
+
+    def test_zero_turns_the_text_caps_off_and_negatives_stay_rejected(self) -> None:
+        base = """
+[mailbox]
+host = "imap.example"
+user = "you@example.com"
+[senders]
+allow = ["news.example"]
+[output]
+path = "brief.html"
+[figures]
+show = []
+"""
+        omitted = load_config(self._write(base))
+        self.assertEqual(48, omitted.max_messages)
+        self.assertEqual(20_000, omitted.max_chars_per_message)
+        self.assertEqual(120_000, omitted.max_total_chars)
+        self.assertEqual(8, omitted.max_items_per_section)
+        opened = load_config(
+            self._write(
+                base
+                + "\n[limits]\nmax_messages = 0\nmax_chars_per_message = 0\nmax_total_chars = 0\n"
+            )
+        )
+        self.assertEqual(0, opened.max_messages)
+        self.assertEqual(0, opened.max_chars_per_message)
+        self.assertEqual(0, opened.max_total_chars)
+        rejected = {
+            "max_messages = -1": "0 \\(no cap\\) or between",
+            "max_total_chars = 999": "0 \\(no cap\\) or between",
+            "max_chars_per_message = 100": "0 \\(no cap\\) or between",
+            "max_messages = true": "whole number",
+            "max_items_per_section = 0": "between 1 and 40",
+        }
+        for line, message in rejected.items():
+            with self.assertRaisesRegex(ConfigError, message):
+                load_config(self._write(base + "\n[limits]\n" + line + "\n"))
+
+    def test_sender_name_is_optional_and_a_blank_one_is_empty(self) -> None:
+        base = """
+[mailbox]
+host = "imap.example"
+user = "you@example.com"
+[senders]
+allow = ["news.example"]
+[output]
+path = "brief.html"
+[delivery]
+enabled = false
+"""
+        named = load_config(self._write(base + 'sender_name = "the gist"\n'))
+        self.assertEqual("the gist", named.delivery.sender_name)
+        blank = load_config(self._write(base + 'sender_name = "   "\n'))
+        self.assertEqual("", blank.delivery.sender_name)
 
     def _write(self, text: str) -> Path:
         import tempfile

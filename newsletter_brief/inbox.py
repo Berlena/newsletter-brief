@@ -18,7 +18,7 @@ from urllib.parse import parse_qsl, unquote, urlencode, urlsplit, urlunsplit
 import ipaddress
 
 from newsletter_brief.models import NewsletterItem
-from newsletter_brief.prefilter import strip_boilerplate
+from newsletter_brief.prefilter import clip_text, strip_boilerplate
 
 _MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 _TRACKING_KEYS = {
@@ -262,17 +262,25 @@ def _title_for(text: str, subject: str) -> str:
     return subject[:180] or cleaned[:180]
 
 
+def _window(text: str, max_chars: int, factor: int) -> str:
+    """Scan the whole text when the cap is off. Otherwise keep a bounded prefix."""
+
+    if max_chars <= 0:
+        return text
+    return text[: max_chars * factor]
+
+
 def extract_links(html: str, plain: str, *, subject: str, max_chars: int) -> tuple[tuple[str, str, str], ...]:
     parser = _LinkParser()
-    parser.feed(html[: max_chars * 4])
+    parser.feed(_window(html, max_chars, 4))
     parser.close()
     visible = " ".join("".join(parser.text_parts).split())
     if not visible:
         visible = " ".join(plain.split())
     visible = strip_boilerplate(visible)
-    excerpt = visible[:max_chars]
+    excerpt = clip_text(visible, max_chars)
     if subject and subject not in excerpt[: len(subject) + 2]:
-        excerpt = f"{subject}\n{excerpt}"[:max_chars]
+        excerpt = clip_text(f"{subject}\n{excerpt}", max_chars)
 
     found: list[tuple[str, str, str]] = []
     seen: set[str] = set()
@@ -291,7 +299,7 @@ def extract_links(html: str, plain: str, *, subject: str, max_chars: int) -> tup
 
     for href, text in parser.links:
         add(href, text)
-    for match in _PLAIN_URL.findall(plain[: max_chars * 4]):
+    for match in _PLAIN_URL.findall(_window(plain, max_chars, 4)):
         add(match, "")
     return tuple(found[:_MAX_CANDIDATES_PER_MESSAGE])
 
@@ -383,7 +391,7 @@ def items_from_message(
                 publication=display[:120],
                 topic=(subject or display)[:80],
                 title=title[:180],
-                excerpt=excerpt[:max_chars],
+                excerpt=clip_text(excerpt, max_chars),
                 source_url=resolved,
                 section=section,
                 origin="mail",
@@ -415,6 +423,10 @@ def trim_to_budget(
     fit are skipped. The kept items stay in their original order.
     """
 
+    # 0 turns the total cap off, including the shared 40-item ceiling
+    # that used the same "text cap" warning.
+    if max_total_chars <= 0:
+        return list(items), False
     firsts: list[NewsletterItem] = []
     rest: list[NewsletterItem] = []
     seen: set[str] = set()
@@ -755,7 +767,9 @@ def read_imap(
             criteria: list[str] = ["SINCE", since]
             if spec.unread_only:
                 criteria.insert(0, "UNSEEN")
-            ids = _search_ids(imap, *criteria)[-max_messages:]
+            ids = _search_ids(imap, *criteria)
+            if max_messages > 0:
+                ids = ids[-max_messages:]
             for message_id in ids:
                 try:
                     status, fetched = imap.fetch(message_id, "(INTERNALDATE BODY.PEEK[])")

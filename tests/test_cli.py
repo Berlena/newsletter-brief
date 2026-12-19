@@ -5,6 +5,8 @@ import os
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
+from datetime import datetime, timedelta, timezone
+from email.utils import format_datetime
 from pathlib import Path
 from unittest.mock import patch
 
@@ -63,7 +65,8 @@ class CliTests(unittest.TestCase):
             message = EmailMessage()
             message["From"] = sender
             message["Subject"] = subject
-            message["Date"] = "Wed, 18 Nov 2026 07:00:00 +0000"
+            recent = datetime.now(timezone.utc) - timedelta(hours=2)
+            message["Date"] = format_datetime(recent)
             message.set_content("Body that must not be printed.")
             return message.as_bytes()
 

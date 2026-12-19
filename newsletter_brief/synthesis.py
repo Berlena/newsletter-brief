@@ -19,6 +19,7 @@ from newsletter_brief.model_mania import (
     note_sources_for,
 )
 from newsletter_brief.models import Brief, ModelNote, ModelRelease, NewsletterFeed, Section, Story
+from newsletter_brief.prefilter import clip_text
 from newsletter_brief.presentation import repeats_stated_fact
 from newsletter_brief.schema import (
     BRIEF_JSON_SCHEMA,
@@ -888,7 +889,7 @@ def distill_items(
             continue
         facts = row["facts"]
         excerpt = " ".join(facts) if facts else item.excerpt
-        kept.append(replace(item, excerpt=excerpt[:max_chars]))
+        kept.append(replace(item, excerpt=clip_text(excerpt, max_chars)))
     if not kept:
         LOGGER.info("small model dropped every item; keeping the originals")
         return items

@@ -9,7 +9,7 @@ from html.parser import HTMLParser
 from newsletter_brief.http_get import HttpError, read_https
 from newsletter_brief.inbox import clean_url
 from newsletter_brief.models import NewsletterItem
-from newsletter_brief.prefilter import strip_boilerplate
+from newsletter_brief.prefilter import clip_text, strip_boilerplate
 
 _ACCEPT = "text/html, application/xhtml+xml;q=0.9"
 
@@ -38,7 +38,7 @@ def article_text(html: bytes, *, max_chars: int) -> str:
     parser.feed(html.decode("utf-8", errors="replace"))
     parser.close()
     visible = strip_boilerplate(" ".join("".join(parser.parts).split()))
-    return visible[:max_chars]
+    return clip_text(visible, max_chars)
 
 
 def fetch_articles(

@@ -814,10 +814,10 @@ def _source_link(label: str, url: str) -> str:
     if not url:
         return ""
     host = urlsplit(url).hostname or ""
-    shown = label or host or "Source"
+    name = " ".join(label.split()) or host or "Source"
     return (
         f'<a class="src-link" href="{escape(url, quote=True)}" rel="noopener noreferrer">'
-        f"{escape(shown)} ↗</a>"
+        f"{escape(f'via {name}')} ↗</a>"
     )
 
 
@@ -1012,9 +1012,11 @@ def _pulse(items: tuple[PulseItem, ...]) -> str:
     for item in items:
         source = item.source
         if source.casefold() == "hacker news":
-            source_html = "<b>Hacker News</b>"
+            source_html = "<b>via Hacker News</b>"
+        elif source:
+            source_html = escape(f"via {source}")
         else:
-            source_html = escape(source)
+            source_html = ""
         stats = ""
         if item.points or item.comments:
             comments = "comment" if item.comments == 1 else "comments"
