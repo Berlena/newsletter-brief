@@ -15,7 +15,10 @@ class ConfigTests(unittest.TestCase):
         self.assertEqual(24, config.mailbox.hours)
         self.assertEqual(993, config.mailbox.port)
         self.assertEqual("you@example.com", config.mailbox.user)
-        self.assertEqual(("eur-usd", "eur-gbp", "btc-usd", "eth-usd"), config.figures)
+        self.assertEqual(
+            ("eur-usd", "eur-gbp", "gold", "spx", "ndx", "dji", "dax", "stoxx50", "btc-usd", "eth-usd"),
+            config.figures,
+        )
         self.assertFalse(config.delivery.enabled)
         self.assertEqual(("city services", "climate"), config.topics)
         self.assertTrue(str(config.output_path).endswith("output/brief.html"))
@@ -315,9 +318,9 @@ path = "brief.html"
 show = []
 """
         omitted = load_config(self._write(base))
-        self.assertEqual(30, omitted.max_messages)
+        self.assertEqual(48, omitted.max_messages)
         self.assertEqual(20_000, omitted.max_chars_per_message)
-        self.assertEqual(60_000, omitted.max_total_chars)
+        self.assertEqual(120_000, omitted.max_total_chars)
         self.assertEqual(8, omitted.max_items_per_section)
         opened = load_config(
             self._write(

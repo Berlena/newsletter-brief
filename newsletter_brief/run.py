@@ -19,6 +19,7 @@ from newsletter_brief.inbox import (
     default_head,
     read_eml_directory,
     read_imap,
+    trim_to_budget,
 )
 from newsletter_brief.luma import events_from_email, events_from_text
 from newsletter_brief.mailer import send_brief, subject_line
@@ -484,18 +485,7 @@ def _trim_total(items: list[NewsletterItem], max_total_chars: int) -> tuple[list
     """Drop stories that would pass the total text cap.
 
     ``max_total_chars`` of 0 keeps every story and does not report a trim.
-    The 40-story ceiling shares that warning, so it is lifted with the cap.
+    Otherwise the trim keeps one item from each section before it fills the rest.
     """
 
-    if max_total_chars <= 0:
-        return list(items), False
-    kept: list[NewsletterItem] = []
-    used = 0
-    trimmed = False
-    for item in items:
-        if len(kept) >= 40 or used + len(item.excerpt) > max_total_chars:
-            trimmed = True
-            break
-        used += len(item.excerpt)
-        kept.append(item)
-    return kept, trimmed
+    return trim_to_budget(items, max_total_chars)

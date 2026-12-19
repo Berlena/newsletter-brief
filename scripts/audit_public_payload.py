@@ -32,6 +32,8 @@ ALLOWED_PUBLIC_HOSTS = {
     "www.ecb.europa.eu",
     "api.coingecko.com",
     "www.coingecko.com",
+    "query1.finance.yahoo.com",
+    "finance.yahoo.com",
     "api.openai.com",
     "developers.openai.com",
     "api.mistral.ai",

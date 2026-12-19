@@ -26,7 +26,18 @@ _FORBIDDEN_KEYS = {
     "mailbox_password",
 }
 _SECRET_VALUE = re.compile(r"\bsk-[A-Za-z0-9_-]{16,}\b")
-_DEFAULT_FIGURES = ("eur-usd", "eur-gbp", "btc-usd", "eth-usd")
+_DEFAULT_FIGURES = (
+    "eur-usd",
+    "eur-gbp",
+    "gold",
+    "spx",
+    "ndx",
+    "dji",
+    "dax",
+    "stoxx50",
+    "btc-usd",
+    "eth-usd",
+)
 _KNOWN_SECTIONS = {
     "mailbox",
     "senders",
@@ -159,7 +170,7 @@ class AppConfig:
     context: ContextConfig | None = None
     memory: MemoryConfig | None = None
     fact_count: int = 5
-    max_cards: int = 3
+    max_cards: int = 4
     max_items_per_section: int = 8
     input_per_million: float | None = None
     output_per_million: float | None = None
@@ -326,14 +337,15 @@ def load_config(path: Path) -> AppConfig:
         show = figures_raw["show"]
         if not isinstance(show, list):
             raise ConfigError("figures.show must be a list")
-        if len(show) > 12:
-            raise ConfigError("figures.show must contain at most 12 figures")
+        if len(show) > 16:
+            raise ConfigError("figures.show must contain at most 16 figures")
         parsed: list[str] = []
         for index, item in enumerate(show):
             figure_id = _text(item, f"figures.show[{index}]", maximum=20).casefold()
             if SUPPORTED_FIGURE_RE.fullmatch(figure_id) is None:
                 raise ConfigError(
-                    f"figures.show[{index}] must be eur-xxx, btc-usd or eth-usd"
+                    f"figures.show[{index}] must be eur-xxx, btc-usd, eth-usd, "
+                    "spx, ndx, dji, dax, stoxx50 or gold"
                 )
             parsed.append(figure_id)
         figures = tuple(parsed)
@@ -374,7 +386,7 @@ def load_config(path: Path) -> AppConfig:
         title=title,
         delivery=delivery,
         max_messages=_cap(
-            limits.get("max_messages", 30), "limits.max_messages", minimum=1, maximum=100
+            limits.get("max_messages", 48), "limits.max_messages", minimum=1, maximum=100
         ),
         max_chars_per_message=_cap(
             limits.get("max_chars_per_message", 20_000),
@@ -383,7 +395,7 @@ def load_config(path: Path) -> AppConfig:
             maximum=100_000,
         ),
         max_total_chars=_cap(
-            limits.get("max_total_chars", 60_000),
+            limits.get("max_total_chars", 120_000),
             "limits.max_total_chars",
             minimum=1_000,
             maximum=200_000,
@@ -769,7 +781,7 @@ def _edition(value: Any) -> tuple[int, int]:
     if extra:
         raise ConfigError("unknown fields in edition: " + ", ".join(sorted(extra)))
     facts = _whole(value.get("facts", 5), "edition.facts", minimum=1, maximum=8)
-    cards = _whole(value.get("max_cards", 3), "edition.max_cards", minimum=1, maximum=6)
+    cards = _whole(value.get("max_cards", 4), "edition.max_cards", minimum=1, maximum=6)
     return facts, cards
 
 

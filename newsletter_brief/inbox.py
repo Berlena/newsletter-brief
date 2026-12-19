@@ -64,7 +64,7 @@ _REDIRECT_SUFFIXES = ("list-manage.com", "sendgrid.net", "mandrillapp.com", "eml
 _PLAIN_URL = re.compile(r"https://[^\s<>\"']+")
 _MAX_RAW_BYTES = 2_000_000
 _MAX_CANDIDATES_PER_MESSAGE = 8
-_MAX_ITEMS = 40
+_MAX_ITEMS = 80
 
 Connector = Callable[[str, int], "imaplib.IMAP4"]
 HeadGetter = Callable[[str], str | None]
@@ -410,26 +410,57 @@ def _within_hours(when: datetime | None, *, now: datetime, hours: int) -> bool:
     return when >= now - timedelta(hours=hours)
 
 
-def _assign_ids(collected: list[tuple[datetime | None, tuple[NewsletterItem, ...]]], *, max_total_chars: int) -> CollectedMail:
-    collected.sort(key=lambda item: item[0] or datetime.min.replace(tzinfo=timezone.utc))
-    items: list[NewsletterItem] = []
+def trim_to_budget(
+    items: Sequence[NewsletterItem],
+    max_total_chars: int,
+    *,
+    cap: int = _MAX_ITEMS,
+) -> tuple[list[NewsletterItem], bool]:
+    """Keep every section that fits, then fill the rest of the budget.
+
+    The first pass reserves one item from each section so a later topic is
+    not dropped just because earlier letters were long. Items that do not
+    fit are skipped. The kept items stay in their original order.
+    """
+
+    # 0 turns the total cap off, including the shared 40-item ceiling
+    # that used the same "text cap" warning.
+    if max_total_chars <= 0:
+        return list(items), False
+    firsts: list[NewsletterItem] = []
+    rest: list[NewsletterItem] = []
+    seen: set[str] = set()
+    for item in items:
+        key = item.section or ""
+        if key not in seen:
+            seen.add(key)
+            firsts.append(item)
+        else:
+            rest.append(item)
+    chosen: list[NewsletterItem] = []
     used = 0
     trimmed = False
+    for item in firsts + rest:
+        if len(chosen) >= cap or used + len(item.excerpt) > max_total_chars:
+            trimmed = True
+            continue
+        used += len(item.excerpt)
+        chosen.append(item)
+    order = {id(item): index for index, item in enumerate(items)}
+    chosen.sort(key=lambda item: order[id(item)])
+    return chosen, trimmed
+
+
+def _assign_ids(collected: list[tuple[datetime | None, tuple[NewsletterItem, ...]]], *, max_total_chars: int) -> CollectedMail:
+    collected.sort(key=lambda item: item[0] or datetime.min.replace(tzinfo=timezone.utc))
+    pending: list[NewsletterItem] = []
     message_count = 0
     for _when, group in collected:
         if not group:
             continue
         message_count += 1
         for offset, item in enumerate(group, start=1):
-            # 0 turns the total cap off, including the shared 40-item ceiling
-            # that used the same "text cap" warning.
-            if max_total_chars > 0 and (
-                len(items) >= _MAX_ITEMS or used + len(item.excerpt) > max_total_chars
-            ):
-                trimmed = True
-                break
-            used += len(item.excerpt)
-            items.append(
+            pending.append(
                 NewsletterItem(
                     item_id=f"m{message_count}-l{offset}",
                     publication=item.publication,
@@ -443,11 +474,10 @@ def _assign_ids(collected: list[tuple[datetime | None, tuple[NewsletterItem, ...
                     message_id=item.message_id,
                 )
             )
-        if trimmed:
-            break
+    items, trimmed = trim_to_budget(pending, max_total_chars)
     return CollectedMail(
         items=tuple(items),
-        kept_messages=message_count if not trimmed else message_count,
+        kept_messages=message_count,
         skipped_senders=0,
         trimmed=trimmed,
     )

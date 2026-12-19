@@ -452,8 +452,9 @@ What leaves your machine:
   If you want EU hosting, pick an EU provider and check its data and training
   terms yourself. This page does not describe those terms. The links in the
   setup section point at each provider's own docs.
-- Requests for the figures you asked for go to the ECB and to CoinGecko.
-  Those requests do not include newsletter text.
+- Requests for the figures you asked for go to the ECB, to Yahoo Finance
+  for gold and the indexes, and to CoinGecko. Those requests do not include
+  newsletter text. A failed quote is left out.
 - If you turn on Model Mania, one request goes to the public model catalog,
   and, if you ask for it, one request goes to the public open-weight list.
   Those requests do not include newsletter text. A failed request leaves
@@ -475,11 +476,11 @@ Nothing else is sent. The program does not mark, move, or delete mail.
 
 This is an estimate, not a quote, and it only applies if you use a priced API.
 
-Assumption: one run a day, at the default text cap of about 60,000 characters
-of newsletter text in (roughly 15,000 tokens) and about 1,500 tokens of brief
+Assumption: one run a day, at the default text cap of about 120,000 characters
+of newsletter text in (roughly 30,000 tokens) and about 1,500 tokens of brief
 out. Set `limits.max_total_chars` to 0 when you want the whole window sent
 instead. At a small-model list price around $0.40 per million input tokens and
-$1.60 per million output tokens, that is roughly one US cent a day at the
+$1.60 per million output tokens, that is roughly two US cents a day at the
 default cap. Those were public rates in the gpt-4.1-mini class in 2025. A
 larger priced model can be several cents. A local model has no API fee. Your
 provider's prices change, and your newsletters may be shorter than the cap.
@@ -499,25 +500,28 @@ mail, does not call the provider.
 - There is no Microsoft or Google sign-in flow. Accounts that have dropped
   app passwords cannot be used here.
 - Text sent to the model is capped unless you turn a limit off. The defaults,
-  used when `[limits]` omits a key, are 30 messages, 20,000 characters each,
-  and 60,000 characters in total. Set `max_messages`, `max_chars_per_message`,
+  used when `[limits]` omits a key, are 48 messages, 20,000 characters each,
+  and 120,000 characters in total. Set `max_messages`, `max_chars_per_message`,
   or `max_total_chars` to 0 to disable that limit. With `max_total_chars = 0`,
   stories are not dropped for the text cap (including the 40-story ceiling
   that shared the same warning) and the run does not log that the cap was
-  reached. Negative numbers are rejected. `max_items_per_section` stays a
-  count from 1 to 40. Extra stories are left out only while a cap is on. The
-  run then logs that the text cap was reached.
+  reached. While a cap is on, the trim keeps one item from each section
+  before it fills the rest, so a later topic is not dropped only because
+  earlier letters were long. Negative numbers are rejected.
+  `max_items_per_section` stays a count from 1 to 40. Extra stories are left
+  out only while a cap is on. The run then logs that the text cap was reached.
 - Links have to be https. Tracking parameters are removed. A known redirect
   is followed only with one short request, and only when that is cheap.
   If it is not, the original link is kept.
 - The link check does not check whether a sentence is true. It checks that
   the link was in the inputs.
 - The figures box is foreign exchange from the ECB's daily reference file,
-  and Bitcoin and Ether from CoinGecko's public API. No key. Stock indexes
-  are not included. I did not find a free, keyless source for them that was
-  steady enough. A failed fetch says "unavailable". The model is not asked
-  to fill the gap. In the email the figures stay on one line unless the
-  mail app can open the details block.
+  gold and the listed indexes from Yahoo Finance's public chart endpoint,
+  and Bitcoin and Ether from CoinGecko's public API. No key. The model is
+  not asked to fill a gap. A failed quote is left out of the email. The
+  page still marks a failed FX or crypto quote as unavailable. Numbers stay
+  visible. Topic sections can collapse in Apple Mail and stay expanded
+  where that markup is removed.
 - Model Mania is off unless `model_mania.enabled` is true. It lists models
   added to a public catalog in the last `window_hours` (default 60), at most
   six. Name, maker, context length and price per million tokens come from

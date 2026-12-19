@@ -6,6 +6,7 @@ from datetime import date
 from html import escape
 from urllib.parse import urlsplit
 
+from newsletter_brief.figures import quote_kind
 from newsletter_brief.models import Brief, Figure, LumaEvent, ModelRelease, PulseItem, Section, Story
 from newsletter_brief.presentation import (
     DEFAULT_SUBTITLE,
@@ -26,6 +27,7 @@ _EXAMPLE_FIGURES = (
         source_url="",
         as_of="example",
         available=True,
+        change="+0.10%",
     ),
     Figure(
         figure_id="eur-gbp",
@@ -35,6 +37,7 @@ _EXAMPLE_FIGURES = (
         source_url="",
         as_of="example",
         available=True,
+        change="-0.10%",
     ),
     Figure(
         figure_id="btc-usd",
@@ -44,6 +47,7 @@ _EXAMPLE_FIGURES = (
         source_url="",
         as_of="example",
         available=True,
+        change="+0.20%",
     ),
     Figure(
         figure_id="eth-usd",
@@ -53,6 +57,67 @@ _EXAMPLE_FIGURES = (
         source_url="",
         as_of="example",
         available=True,
+        change="-0.20%",
+    ),
+    Figure(
+        figure_id="gold",
+        label="Gold",
+        value="100.00",
+        source_name="Example",
+        source_url="",
+        as_of="example",
+        available=True,
+        change="+0.10%",
+    ),
+    Figure(
+        figure_id="spx",
+        label="S&P 500",
+        value="100.00",
+        source_name="Example",
+        source_url="",
+        as_of="example",
+        available=True,
+        change="-0.10%",
+    ),
+    Figure(
+        figure_id="ndx",
+        label="Nasdaq 100",
+        value="100.00",
+        source_name="Example",
+        source_url="",
+        as_of="example",
+        available=True,
+        change="+0.10%",
+    ),
+    Figure(
+        figure_id="dji",
+        label="Dow Jones",
+        value="100.00",
+        source_name="Example",
+        source_url="",
+        as_of="example",
+        available=True,
+        change="-0.10%",
+    ),
+    Figure(
+        figure_id="dax",
+        label="DAX",
+        value="100.00",
+        source_name="Example",
+        source_url="",
+        as_of="example",
+        available=True,
+        change="+0.10%",
+    ),
+    Figure(
+        figure_id="stoxx50",
+        label="Euro Stoxx 50",
+        value="100.00",
+        source_name="Example",
+        source_url="",
+        as_of="example",
+        available=True,
+        change="-0.10%",
     ),
 )
 
@@ -828,12 +893,13 @@ def _section(section: Section, index: int, anchor: str, numbers: list[int]) -> s
 
 
 def _market_label(figure: Figure) -> tuple[str, str]:
+    kind = quote_kind(figure.figure_id)
     if figure.figure_id.startswith("eur-") and "-" in figure.figure_id:
-        return "EUR / " + figure.figure_id.split("-", 1)[1].upper(), "FX"
+        return "EUR / " + figure.figure_id.split("-", 1)[1].upper(), kind.upper() or "FX"
     if figure.figure_id in {"btc-usd", "eth-usd"}:
         name = "Bitcoin" if figure.figure_id == "btc-usd" else "Ether"
         return name, "CRYPTO"
-    return figure.label, ""
+    return figure.label, kind.upper()
 
 
 def _markets(figures: tuple[Figure, ...], note: str) -> str:
@@ -843,10 +909,23 @@ def _markets(figures: tuple[Figure, ...], note: str) -> str:
     for figure in figures:
         label, kind = _market_label(figure)
         small = f"<small>{escape(kind)}</small>" if kind else ""
+        change = ""
+        text = " ".join(figure.change.split())
+        if text and "%" in text:
+            if text.startswith("-"):
+                color = "#b55252"
+            elif text.startswith("+") and not text.startswith("+0.00"):
+                color = "#3d7a62"
+            else:
+                color = "#6f7685"
+            change = (
+                f' <span style="color:{color};font-variant-numeric:tabular-nums;">'
+                f"{escape(text)}</span>"
+            )
         rows.append(
             "<tr>"
             f'<td class="lbl">{escape(label)}{small}</td>'
-            f'<td class="val">{escape(figure.value)}</td>'
+            f'<td class="val">{escape(figure.value)}{change}</td>'
             "</tr>"
         )
     pieces: list[str] = []
