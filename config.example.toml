@@ -11,7 +11,7 @@
 
 title = "Your Morning Brief"
 # Shown on the masthead and in the footer. Change it for your own circle.
-audience = "curated for Lena & friends"
+audience = "curated for friends"
 # Shown under the wordmark on the page and in the email.
 # Set this to "" to leave that line out.
 subtitle = "the newsletter of the too many newsletters"
@@ -19,7 +19,7 @@ subtitle = "the newsletter of the too many newsletters"
 [llm]
 # Optional. LLM_BASE_URL and LLM_MODEL override these.
 # Default base URL, if you set neither, is https://api.openai.com/v1
-# Other examples are in the README. Do not put LLM_API_KEY here.
+# Other examples are in docs/CONFIGURATION.md. Do not put LLM_API_KEY here.
 base_url = "https://api.openai.com/v1"
 
 [mailbox]

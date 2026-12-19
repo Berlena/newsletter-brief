@@ -9,7 +9,8 @@ demo/newsletters.json
 demo/prepared_response.json
 demo/ungrounded_response.json
 docs/index.html
-docs/own-inbox-example.png
+docs/CONFIGURATION.md
+docs/email-preview.png
 docs/screenshot.png
 docs/assets/email/gist-mascot-blink.gif
 docs/assets/email/gist-mascot-waving.gif
