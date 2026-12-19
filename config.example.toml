@@ -173,8 +173,9 @@ to = "you@example.com"
 # Display name on the From line. When this is omitted, the brief title is used,
 # so Apple Mail and Gmail show that name instead of the mailbox address.
 # sender_name = "the gist"
-# HTTPS folder of the email PNG icons and mascots. GitHub Pages serves the
-# files in docs/assets/email/. The message itself carries no image attachments.
+# HTTPS folder of the email PNG icons and animated mascot GIFs. GitHub Pages
+# serves the files in docs/assets/email/. The message itself carries no image
+# attachments.
 # asset_base_url = "https://berlena.github.io/newsletter-brief/assets/email"
 
 # Luma invites in the mailbox become Berlin tickets. The box is omitted when
