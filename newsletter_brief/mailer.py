@@ -1,13 +1,16 @@
-"""Send the finished brief to yourself. Uses the same app password as the mailbox."""
+"""Send the finished brief to yourself. SMTP uses the mailbox app password."""
 
 from __future__ import annotations
 
+import json
 import smtplib
+import urllib.request
 from collections.abc import Callable
 from contextlib import AbstractContextManager
 from datetime import date
 from email.message import EmailMessage
 from email.utils import formataddr
+from typing import Any
 
 from newsletter_brief.email_html import glance_lines
 from newsletter_brief.models import Brief
@@ -22,6 +25,9 @@ _MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct",
 
 
 SmtpFactory = Callable[[str, int], AbstractContextManager[smtplib.SMTP]]
+ResendOpener = Callable[..., Any]
+RESEND_URL = "https://api.resend.com/emails"
+_RESEND_TEXT = "Your brief is in the HTML part of this message."
 
 
 def _connect(host: str, port: int) -> smtplib.SMTP:
@@ -68,6 +74,70 @@ def from_header(sender_name: str, sender_email: str) -> str:
     """Format ``Name <address>`` so the inbox shows the brief, not the raw mailbox."""
 
     return formataddr((" ".join(sender_name.split()), sender_email), charset="utf-8")
+
+
+def _without_breaks(value: str) -> str:
+    return value.replace("\r", " ").replace("\n", " ")
+
+
+def resend_from(sender_name: str, sender_email: str) -> str:
+    """Plain UTF-8 ``Name <address>`` for Resend JSON. No RFC 2047 encoding."""
+
+    name = " ".join(_without_breaks(sender_name).split())
+    address = "".join(_without_breaks(sender_email).split())
+    if name:
+        return f"{name} <{address}>"
+    return address
+
+
+def _resend_open(opener: ResendOpener | Any | None, request: urllib.request.Request) -> Any:
+    if opener is None:
+        return urllib.request.urlopen(request, timeout=30)
+    open_method = getattr(opener, "open", None)
+    if callable(open_method):
+        return open_method(request, timeout=30)
+    return opener(request, timeout=30)
+
+
+def send_brief_resend(
+    *,
+    api_key: str,
+    from_email: str,
+    recipient: str,
+    subject: str,
+    html: str,
+    sender_name: str = "",
+    bcc: tuple[str, ...] = (),
+    opener: ResendOpener | Any | None = None,
+) -> None:
+    payload: dict[str, object] = {
+        "from": resend_from(sender_name, from_email),
+        "to": [recipient],
+        "subject": subject,
+        "html": html,
+        "text": _RESEND_TEXT,
+    }
+    if bcc:
+        payload["bcc"] = list(bcc)
+    request = urllib.request.Request(
+        RESEND_URL,
+        data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+        headers={
+            "Authorization": f"Bearer {api_key}",
+            "Content-Type": "application/json",
+            "User-Agent": "newsletter-brief",
+        },
+        method="POST",
+    )
+    try:
+        with _resend_open(opener, request) as response:
+            status = getattr(response, "status", 200)
+            if not isinstance(status, int) or status < 200 or status >= 300:
+                raise DeliveryError("sending the brief failed")
+    except DeliveryError:
+        raise
+    except Exception:
+        raise DeliveryError("sending the brief failed") from None
 
 
 def send_brief(

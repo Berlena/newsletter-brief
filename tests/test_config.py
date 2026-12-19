@@ -46,6 +46,8 @@ class ConfigTests(unittest.TestCase):
         self.assertEqual(0, config.max_chars_per_message)
         self.assertEqual(0, config.max_total_chars)
         self.assertEqual("", config.delivery.sender_name)
+        self.assertEqual("smtp", config.delivery.provider)
+        self.assertEqual("", config.delivery.from_email)
         self.assertEqual(
             "https://berlena.github.io/newsletter-brief/assets/email",
             config.delivery.asset_base_url,
@@ -144,6 +146,54 @@ enabled = true
 """
         with self.assertRaisesRegex(ConfigError, "smtp_host"):
             load_config(self._write(text))
+
+    def test_resend_delivery_needs_from_email_and_not_smtp_host(self) -> None:
+        base = """
+[mailbox]
+host = "imap.example"
+user = "you@example.com"
+[senders]
+allow = ["news.example"]
+[output]
+path = "brief.html"
+[delivery]
+enabled = true
+provider = "Resend"
+to = "you@example.com"
+"""
+        with self.assertRaisesRegex(ConfigError, "from_email"):
+            load_config(self._write(base))
+        loaded = load_config(self._write(base + 'from_email = "brief@example.com"\n'))
+        self.assertEqual("resend", loaded.delivery.provider)
+        self.assertEqual("brief@example.com", loaded.delivery.from_email)
+        self.assertEqual("", loaded.delivery.smtp_host)
+        self.assertEqual(587, loaded.delivery.smtp_port)
+        named = load_config(
+            self._write(base + 'from_email = "brief@example.com"\nsender_name = "📌 the gist"\n')
+        )
+        self.assertEqual("📌 the gist", named.delivery.sender_name)
+        with self.assertRaisesRegex(ConfigError, "email address"):
+            load_config(self._write(base + 'from_email = "not-an-address"\n'))
+        with self.assertRaisesRegex(ConfigError, "email address"):
+            load_config(self._write(base + 'from_email = "brief @example.com"\n'))
+
+    def test_unknown_delivery_provider_is_rejected(self) -> None:
+        text = """
+[mailbox]
+host = "imap.example"
+user = "you@example.com"
+[senders]
+allow = ["news.example"]
+[output]
+path = "brief.html"
+[delivery]
+enabled = false
+provider = "mailgun"
+"""
+        with self.assertRaisesRegex(ConfigError, "smtp.*resend"):
+            load_config(self._write(text))
+        smtp = load_config(self._write(text.replace('provider = "mailgun"', 'provider = "SMTP"')))
+        self.assertEqual("smtp", smtp.delivery.provider)
 
     def test_output_path_is_relative_to_the_config_file(self) -> None:
         folder = Path(self._write("placeholder")).parent

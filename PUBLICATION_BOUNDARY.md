@@ -23,7 +23,7 @@ Approved for publication:
   that do not need a key;
 - an optional Model Mania block, off by default, filled from public keyless
   model catalogs, with saved fixtures and no live calls in tests;
-- optional email of the finished page back to you;
+- optional email of the finished page back to you, by SMTP or by Resend;
 - schedule examples that are not switched on;
 - synthetic newsletter fixtures, a prepared synthetic response, and a
   deliberately broken response with one invented link;

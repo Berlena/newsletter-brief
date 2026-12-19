@@ -1,12 +1,51 @@
 from __future__ import annotations
 
+import json
 import logging
 import smtplib
 import unittest
+import urllib.error
 from datetime import date
+from io import BytesIO
 
-from newsletter_brief.mailer import DeliveryError, from_header, send_brief, subject_line
+from newsletter_brief.mailer import (
+    DeliveryError,
+    from_header,
+    resend_from,
+    send_brief,
+    send_brief_resend,
+    subject_line,
+)
 from newsletter_brief.models import Brief, Section, Story
+
+
+class FakeResendResponse:
+    def __init__(self, status: int = 200) -> None:
+        self.status = status
+
+    def __enter__(self) -> "FakeResendResponse":
+        return self
+
+    def __exit__(self, *args: object) -> bool:
+        return False
+
+    def read(self) -> bytes:
+        return b'{"id":"email_test"}'
+
+
+class FakeResendOpener:
+    def __init__(self, status: int = 200, error: Exception | None = None) -> None:
+        self.status = status
+        self.error = error
+        self.request = None
+        self.timeout = None
+
+    def __call__(self, request: object, timeout: float | None = None) -> FakeResendResponse:
+        self.request = request
+        self.timeout = timeout
+        if self.error is not None:
+            raise self.error
+        return FakeResendResponse(self.status)
 
 
 class FakeSMTP:
@@ -155,6 +194,111 @@ class MailerTests(unittest.TestCase):
         self.assertEqual("the gist <you@example.com>", fake.message["From"])
         self.assertEqual("Library vote · River gauge", fake.message["Subject"])
         self.assertEqual("you@example.com", fake.message["To"])
+
+
+class ResendMailerTests(unittest.TestCase):
+    def test_resend_from_keeps_emoji_and_strips_breaks(self) -> None:
+        self.assertEqual(
+            "📌 the gist <brief@example.com>",
+            resend_from("📌 the gist", "brief@example.com"),
+        )
+        self.assertEqual("brief@example.com", resend_from("", "brief@example.com"))
+        injected = resend_from("the gist\r\nBcc: hidden@example.com", "brief@example.com")
+        self.assertEqual("the gist Bcc: hidden@example.com <brief@example.com>", injected)
+        self.assertNotIn("\n", injected)
+        self.assertNotIn("\r", injected)
+        self.assertNotIn("=?utf-8?", injected.casefold())
+        encoded = from_header("📌 the gist", "brief@example.com")
+        self.assertIn("=?utf-8?", encoded.casefold())
+
+    def test_resend_posts_json_with_headers_and_optional_bcc(self) -> None:
+        opener = FakeResendOpener()
+        send_brief_resend(
+            api_key="re_test_secret_value",
+            from_email="brief@example.com",
+            recipient="you@example.com",
+            sender_name="📌 the gist",
+            subject="Library vote",
+            html="<p>Hello</p>",
+            opener=opener,
+        )
+        request = opener.request
+        self.assertIsNotNone(request)
+        assert request is not None
+        self.assertEqual("https://api.resend.com/emails", request.full_url)
+        self.assertEqual("POST", request.get_method())
+        self.assertEqual("Bearer re_test_secret_value", request.get_header("Authorization"))
+        self.assertEqual("application/json", request.get_header("Content-type"))
+        self.assertEqual("newsletter-brief", request.get_header("User-agent"))
+        payload = json.loads(request.data.decode("utf-8"))
+        self.assertEqual("📌 the gist <brief@example.com>", payload["from"])
+        self.assertEqual(["you@example.com"], payload["to"])
+        self.assertEqual("Library vote", payload["subject"])
+        self.assertEqual("<p>Hello</p>", payload["html"])
+        self.assertEqual("Your brief is in the HTML part of this message.", payload["text"])
+        self.assertNotIn("bcc", payload)
+        self.assertIn("📌 the gist".encode("utf-8"), request.data)
+        self.assertNotIn(b"=?utf-8?", request.data)
+
+        with_bcc = FakeResendOpener()
+        send_brief_resend(
+            api_key="re_test_secret_value",
+            from_email="brief@example.com",
+            recipient="you@example.com",
+            subject="Library vote",
+            html="<p>Hello</p>",
+            bcc=("partner@example.com", "friend@example.com"),
+            opener=with_bcc,
+        )
+        bcc_payload = json.loads(with_bcc.request.data.decode("utf-8"))
+        self.assertEqual(["partner@example.com", "friend@example.com"], bcc_payload["bcc"])
+        self.assertEqual("brief@example.com", bcc_payload["from"])
+
+    def test_resend_http_error_does_not_include_the_api_key(self) -> None:
+        secret = "re_test_secret_value"
+        error = urllib.error.HTTPError(
+            "https://api.resend.com/emails",
+            401,
+            f"unauthorized {secret}",
+            hdrs=None,  # type: ignore[arg-type]
+            fp=BytesIO(secret.encode("utf-8")),
+        )
+        opener = FakeResendOpener(error=error)
+        with self.assertRaises(DeliveryError) as caught:
+            send_brief_resend(
+                api_key=secret,
+                from_email="brief@example.com",
+                recipient="you@example.com",
+                subject="Library vote",
+                html="<p>Hello</p>",
+                opener=opener,
+            )
+        self.assertNotIn(secret, str(caught.exception))
+        self.assertIn("sending the brief failed", str(caught.exception))
+
+        network = FakeResendOpener(error=OSError(f"network down {secret}"))
+        with self.assertRaises(DeliveryError) as network_caught:
+            send_brief_resend(
+                api_key=secret,
+                from_email="brief@example.com",
+                recipient="you@example.com",
+                subject="Library vote",
+                html="<p>Hello</p>",
+                opener=network,
+            )
+        self.assertNotIn(secret, str(network_caught.exception))
+
+        failed_status = FakeResendOpener(status=500)
+        with self.assertRaises(DeliveryError) as status_caught:
+            send_brief_resend(
+                api_key=secret,
+                from_email="brief@example.com",
+                recipient="you@example.com",
+                subject="Library vote",
+                html="<p>Hello</p>",
+                opener=failed_status,
+            )
+        self.assertNotIn(secret, str(status_caught.exception))
 
 
 def _story(title: str, url: str = "https://harbor-daily.example/story") -> Story:

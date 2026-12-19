@@ -38,4 +38,5 @@ jobs:
           LLM_MODEL: ${{ secrets.LLM_MODEL }}
           LLM_BASE_URL: ${{ secrets.LLM_BASE_URL }}
           NEWSLETTER_BRIEF_MAILBOX_PASSWORD: ${{ secrets.NEWSLETTER_BRIEF_MAILBOX_PASSWORD }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
         run: python -m newsletter_brief run --config config.toml
