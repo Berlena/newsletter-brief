@@ -64,7 +64,12 @@ def _text(value: Any, path: str, *, maximum: int) -> str:
     return cleaned
 
 
-def _https_url(value: Any, path: str) -> str:
+def _https_url(value: Any, path: str, *, allow_empty: bool = False) -> str:
+    if allow_empty:
+        if not isinstance(value, str):
+            raise SchemaError(f"{path} must be a string")
+        if not value.strip():
+            return ""
     url = _text(value, path, maximum=500)
     parsed = urlsplit(url)
     if parsed.scheme != "https" or not parsed.netloc:
@@ -95,6 +100,7 @@ def _story_fields(
     reactions: str = "",
     context: str = "",
     context_source: str = "",
+    allow_empty_url: bool = False,
 ) -> Story:
     return Story(
         title=_text(obj["title"], f"{path}.title", maximum=140),
@@ -104,7 +110,9 @@ def _story_fields(
         ),
         key_fact=_text(obj["key_fact"], f"{path}.key_fact", maximum=160),
         source_label=_text(obj["source_label"], f"{path}.source_label", maximum=140),
-        source_url=_https_url(obj["source_url"], f"{path}.source_url"),
+        source_url=_https_url(
+            obj["source_url"], f"{path}.source_url", allow_empty=allow_empty_url
+        ),
         reactions=reactions,
         context=context,
         context_source=context_source,
@@ -183,6 +191,7 @@ def _edition_story(value: Any, path: str, *, lenient: bool = False) -> Story:
         reactions=reactions,
         context=context,
         context_source=context_source,
+        allow_empty_url=True,
     )
 
 
@@ -346,7 +355,7 @@ def _event(value: Any, path: str) -> Event:
         when=_text(obj["when"], f"{path}.when", maximum=80),
         detail=_text(obj["detail"], f"{path}.detail", maximum=300),
         source_label=_text(obj["source_label"], f"{path}.source_label", maximum=140),
-        source_url=_https_url(obj["source_url"], f"{path}.source_url"),
+        source_url=_https_url(obj["source_url"], f"{path}.source_url", allow_empty=True),
     )
 
 
