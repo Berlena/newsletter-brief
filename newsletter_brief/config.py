@@ -26,6 +26,7 @@ _FORBIDDEN_KEYS = {
     "openai_api_key",
     "llm_api_key",
     "mailbox_password",
+    "resend_api_key",
 }
 _SECRET_VALUE = re.compile(r"\bsk-[A-Za-z0-9_-]{16,}\b")
 _DEFAULT_FIGURES = (
@@ -122,6 +123,8 @@ class DeliveryConfig:
     bcc: tuple[str, ...] = ()
     sender_name: str = ""
     asset_base_url: str = DEFAULT_ASSET_BASE_URL
+    provider: str = "smtp"
+    from_email: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -808,12 +811,22 @@ def _delivery(value: Any, mailbox_user: str) -> DeliveryConfig:
         "bcc",
         "sender_name",
         "asset_base_url",
+        "provider",
+        "from_email",
     }
     if extra:
         raise ConfigError("unknown fields in delivery: " + ", ".join(sorted(extra)))
     enabled = value.get("enabled", False)
     if not isinstance(enabled, bool):
         raise ConfigError("delivery.enabled must be true or false")
+    provider = "smtp"
+    if "provider" in value:
+        raw_provider = value.get("provider")
+        if not isinstance(raw_provider, str):
+            raise ConfigError("delivery.provider must be text")
+        provider = raw_provider.strip().casefold()
+        if provider not in {"smtp", "resend"}:
+            raise ConfigError('delivery.provider must be "smtp" or "resend"')
     smtp_host = ""
     smtp_port = 587
     recipient = mailbox_user
@@ -823,8 +836,17 @@ def _delivery(value: Any, mailbox_user: str) -> DeliveryConfig:
         smtp_port = _whole(value.get("smtp_port"), "delivery.smtp_port", minimum=1, maximum=65535)
     if "to" in value:
         recipient = _text(value.get("to"), "delivery.to", maximum=200)
-    if enabled and not smtp_host:
+    from_email = ""
+    if "from_email" in value:
+        raw_from = value.get("from_email")
+        if isinstance(raw_from, str) and not raw_from.strip():
+            from_email = ""
+        else:
+            from_email = _address(raw_from, "delivery.from_email")
+    if enabled and provider == "smtp" and not smtp_host:
         raise ConfigError("delivery.smtp_host is required when delivery is enabled")
+    if enabled and provider == "resend" and not from_email:
+        raise ConfigError('delivery.from_email is required when delivery.provider is "resend"')
     if enabled and "@" not in recipient:
         raise ConfigError("delivery.to must be the address that receives the brief")
     hidden = value.get("bcc", [])
@@ -851,6 +873,8 @@ def _delivery(value: Any, mailbox_user: str) -> DeliveryConfig:
         bcc=bcc,
         sender_name=sender_name,
         asset_base_url=asset_base_url,
+        provider=provider,
+        from_email=from_email,
     )
 
 

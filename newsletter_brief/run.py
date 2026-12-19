@@ -22,7 +22,7 @@ from newsletter_brief.inbox import (
     trim_to_budget,
 )
 from newsletter_brief.luma import events_from_email, events_from_text
-from newsletter_brief.mailer import send_brief, subject_line
+from newsletter_brief.mailer import send_brief, send_brief_resend, subject_line
 from newsletter_brief.model_mania import bind_notes, fetch_model_releases
 from newsletter_brief.models import Brief, LumaEvent, NewsletterFeed, NewsletterItem, Story
 from newsletter_brief.pulse import fetch_pulse
@@ -33,6 +33,8 @@ from newsletter_brief.renderer import render_html
 from newsletter_brief.secrets import (
     MAILBOX_ACCOUNT,
     MAILBOX_ENV,
+    RESEND_ACCOUNT,
+    RESEND_ENV,
     redact,
     require_secret,
 )
@@ -110,6 +112,7 @@ def run_brief(
     client: Any | None = None,
     figure_get: Any | None = None,
     smtp_factory: Any | None = None,
+    resend_opener: Any | None = None,
     now: datetime | None = None,
     connector: Any | None = None,
     keychain_runner: Any | None = None,
@@ -130,6 +133,7 @@ def run_brief(
             client=client,
             figure_get=figure_get,
             smtp_factory=smtp_factory,
+            resend_opener=resend_opener,
             now=now,
             connector=connector,
             keychain_runner=keychain_runner,
@@ -158,6 +162,7 @@ def _run(
     client: Any | None,
     figure_get: Any | None,
     smtp_factory: Any | None,
+    resend_opener: Any | None,
     now: datetime | None,
     connector: Any | None,
     keychain_runner: Any | None,
@@ -420,24 +425,41 @@ def _run(
 
     sent = False
     if send and config.delivery.enabled:
-        password = require_secret(MAILBOX_ENV, MAILBOX_ACCOUNT, runner=keychain_runner)
-        secrets.append(password)
-        send_brief(
-            host=config.delivery.smtp_host,
-            port=config.delivery.smtp_port,
-            user=config.mailbox.user,
-            password=password,
-            recipient=config.delivery.to,
-            sender_name=config.delivery.sender_name or config.title,
-            subject=subject_line(brief, title=config.title),
-            html=render_email(
-                brief,
-                subtitle=config.subtitle,
-                asset_base_url=config.delivery.asset_base_url,
-            ),
-            client_factory=smtp_factory,
-            bcc=config.delivery.bcc,
+        subject = subject_line(brief, title=config.title)
+        html_email = render_email(
+            brief,
+            subtitle=config.subtitle,
+            asset_base_url=config.delivery.asset_base_url,
         )
+        sender_name = config.delivery.sender_name or config.title
+        if config.delivery.provider == "resend":
+            api_key = require_secret(RESEND_ENV, RESEND_ACCOUNT, runner=keychain_runner)
+            secrets.append(api_key)
+            send_brief_resend(
+                api_key=api_key,
+                from_email=config.delivery.from_email,
+                recipient=config.delivery.to,
+                sender_name=sender_name,
+                subject=subject,
+                html=html_email,
+                bcc=config.delivery.bcc,
+                opener=resend_opener,
+            )
+        else:
+            password = require_secret(MAILBOX_ENV, MAILBOX_ACCOUNT, runner=keychain_runner)
+            secrets.append(password)
+            send_brief(
+                host=config.delivery.smtp_host,
+                port=config.delivery.smtp_port,
+                user=config.mailbox.user,
+                password=password,
+                recipient=config.delivery.to,
+                sender_name=sender_name,
+                subject=subject,
+                html=html_email,
+                client_factory=smtp_factory,
+                bcc=config.delivery.bcc,
+            )
         sent = True
         note("sent the brief")
     if send:

@@ -280,6 +280,120 @@ class RunTests(unittest.TestCase):
         self.assertIn(MAILBOX_SECRET, sent)
         self.assertIn("sent", sent)
 
+    def test_resend_send_is_called_when_provider_is_resend(self) -> None:
+        captured: dict[str, object] = {}
+        smtp_called: list[str] = []
+
+        class FakeResponse:
+            status = 200
+
+            def __enter__(self) -> "FakeResponse":
+                return self
+
+            def __exit__(self, *args: object) -> bool:
+                return False
+
+        def opener(request: object, timeout: float | None = None) -> FakeResponse:
+            captured["url"] = request.full_url  # type: ignore[attr-defined]
+            captured["auth"] = request.get_header("Authorization")  # type: ignore[attr-defined]
+            captured["payload"] = json.loads(request.data.decode("utf-8"))  # type: ignore[attr-defined]
+            captured["timeout"] = timeout
+            return FakeResponse()
+
+        def forbid_smtp(host: str, port: int) -> None:
+            smtp_called.append(host)
+            raise AssertionError("SMTP must not run when provider is resend")
+
+        responses = FakeResponses(json.dumps(sample_edition()))
+        resend_secret = "re_test_secret_value"
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            mail = root / "mail"
+            write_sample_mail(mail)
+            config_path = root / "config.toml"
+            text = SAMPLE_CONFIG.replace(
+                "[delivery]\nenabled = false\n",
+                "[delivery]\nenabled = true\n"
+                'provider = "resend"\n'
+                'from_email = "brief@example.com"\n'
+                'sender_name = "📌 the gist"\n'
+                'to = "you@example.com"\n'
+                'bcc = ["partner@example.com"]\n',
+            )
+            config_path.write_text(text, encoding="utf-8")
+            config = load_config(config_path)
+            self.assertEqual("resend", config.delivery.provider)
+            env = {
+                "LLM_API_KEY": API_KEY,
+                "LLM_MODEL": "mock-model",
+                "RESEND_API_KEY": resend_secret,
+            }
+            with (
+                patch.dict(os.environ, env, clear=False),
+                patch.dict("sys.modules", {"openai": _install_openai(responses)}),
+                patch("newsletter_brief.figures._http_get", side_effect=figure_bytes),
+                patch("newsletter_brief.run.datetime", FrozenDateTime),
+            ):
+                run_brief(
+                    config,
+                    eml_dir=mail,
+                    send=True,
+                    smtp_factory=forbid_smtp,
+                    resend_opener=opener,
+                )
+        self.assertEqual([], smtp_called)
+        self.assertEqual("https://api.resend.com/emails", captured["url"])
+        self.assertEqual(f"Bearer {resend_secret}", captured["auth"])
+        payload = captured["payload"]
+        assert isinstance(payload, dict)
+        self.assertEqual("📌 the gist <brief@example.com>", payload["from"])
+        self.assertEqual(["you@example.com"], payload["to"])
+        self.assertEqual(["partner@example.com"], payload["bcc"])
+        self.assertEqual("Your brief is in the HTML part of this message.", payload["text"])
+        self.assertIn("html", payload)
+
+    def test_resend_failure_redacts_the_api_key(self) -> None:
+        resend_secret = "re_test_secret_value"
+
+        def opener(request: object, timeout: float | None = None) -> None:
+            raise OSError(f"upstream rejected {resend_secret}")
+
+        responses = FakeResponses(json.dumps(sample_edition()))
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            mail = root / "mail"
+            write_sample_mail(mail)
+            config_path = root / "config.toml"
+            text = SAMPLE_CONFIG.replace(
+                "[delivery]\nenabled = false\n",
+                "[delivery]\nenabled = true\n"
+                'provider = "resend"\n'
+                'from_email = "brief@example.com"\n'
+                'to = "you@example.com"\n',
+            )
+            config_path.write_text(text, encoding="utf-8")
+            config = load_config(config_path)
+            env = {
+                "LLM_API_KEY": API_KEY,
+                "LLM_MODEL": "mock-model",
+                "RESEND_API_KEY": resend_secret,
+            }
+            with (
+                patch.dict(os.environ, env, clear=False),
+                patch.dict("sys.modules", {"openai": _install_openai(responses)}),
+                patch("newsletter_brief.figures._http_get", side_effect=figure_bytes),
+                patch("newsletter_brief.run.datetime", FrozenDateTime),
+                self.assertRaises(Exception) as caught,
+            ):
+                run_brief(
+                    config,
+                    eml_dir=mail,
+                    send=True,
+                    resend_opener=opener,
+                )
+        self.assertNotIn(resend_secret, str(caught.exception))
+        self.assertIn("sending the brief failed", str(caught.exception))
+
     def test_already_sent_skips_the_model(self) -> None:
         called: list[str] = []
 

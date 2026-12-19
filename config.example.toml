@@ -5,6 +5,8 @@
 # The mailbox app password belongs in NEWSLETTER_BRIEF_MAILBOX_PASSWORD
 # or in the OS keychain (service "newsletter-brief", account "mailbox").
 # The model key belongs in LLM_API_KEY or the keychain account "llm".
+# The optional Resend key belongs in RESEND_API_KEY or the keychain
+# account "resend-api-key".
 # The model name belongs in LLM_MODEL. A local model can omit the key.
 
 title = "Your Morning Brief"
@@ -163,9 +165,11 @@ show = ["eur-usd", "eur-gbp", "gold", "spx", "ndx", "dji", "dax", "stoxx50", "bt
 path = "output/brief.html"
 
 [delivery]
-# Optional. When enabled, the finished page is emailed to "to" using the same
-# mailbox login and the same app password. bcc is hidden from the other readers.
+# Optional. When enabled, the finished page is emailed to "to". The default
+# provider is SMTP and uses the same mailbox login and the same app password.
+# bcc is hidden from the other readers. Leave provider unset, or set "smtp".
 enabled = false
+# provider = "smtp"
 smtp_host = "smtp.gmail.com"
 smtp_port = 587
 to = "you@example.com"
@@ -173,6 +177,11 @@ to = "you@example.com"
 # Display name on the From line. When this is omitted, the brief title is used,
 # so Apple Mail and Gmail show that name instead of the mailbox address.
 # sender_name = "the gist"
+# Optional Resend HTTP API instead of SMTP. smtp_host is not required then.
+# from_email must be an address on a domain verified in the Resend account.
+# provider = "resend"
+# from_email = "brief@example.com"
+# sender_name = "📌 the gist"
 # HTTPS folder of the email PNG icons and animated mascot GIFs. GitHub Pages
 # serves the files in docs/assets/email/. The message itself carries no image
 # attachments.

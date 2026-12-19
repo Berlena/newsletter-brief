@@ -201,8 +201,12 @@ files in a folder and add `--eml-dir` with that folder. You still need a model
 unless the folder has no matching mail.
 
 6. Optional: email the file to yourself. In `config.toml`, set
-`delivery.enabled` to true and set the SMTP host. The program uses the same
-login and the same app password. The From line uses the brief title, or
+`delivery.enabled` to true. The default provider is SMTP: set the SMTP host,
+and the program uses the same login and the same app password. You can set
+`delivery.provider` to `"resend"` instead. Then set `delivery.from_email` to
+an address on a domain verified in Resend, and put the API key in
+`RESEND_API_KEY` or the keychain account `resend-api-key`. SMTP host and port
+can stay at their defaults. The From line uses the brief title, or
 `delivery.sender_name` when that is set, so the inbox shows a name instead of
 the raw address. The subject is a short preview of the headlines. Add
 addresses under `delivery.bcc` when you want a partner or a friend to receive
@@ -459,13 +463,14 @@ What leaves your machine:
   and, if you ask for it, one request goes to the public open-weight list.
   Those requests do not include newsletter text. A failed request leaves
   that block out of the brief.
-- If you turn on email delivery, the finished page goes through your mail
-  provider to the address you set.
+- If you turn on email delivery, the finished page goes through SMTP or
+  through Resend, depending on `delivery.provider`, to the address you set.
 - If you turn on the GitHub Actions template, the same text also passes
   through GitHub's runners. It does not run unless you copy it and enable it.
 
-The mailbox password and the model key are read from the environment or the
-keychain. They are not written into the config file, the HTML, or the log.
+The mailbox password, the model key, and the optional Resend key are read
+from the environment or the keychain. They are not written into the config
+file, the HTML, or the log.
 For OpenAI only, the request also asks that provider not to store the
 response. Other providers do not get that flag, because it is not theirs.
 What they store is in their own terms.

@@ -35,6 +35,7 @@ ALLOWED_PUBLIC_HOSTS = {
     "query1.finance.yahoo.com",
     "finance.yahoo.com",
     "api.openai.com",
+    "api.resend.com",
     "developers.openai.com",
     "api.mistral.ai",
     "docs.mistral.ai",

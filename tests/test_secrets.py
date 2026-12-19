@@ -8,6 +8,8 @@ from unittest.mock import patch
 from newsletter_brief.secrets import (
     MAILBOX_ACCOUNT,
     MAILBOX_ENV,
+    RESEND_ACCOUNT,
+    RESEND_ENV,
     SecretError,
     read_secret,
     redact,
@@ -53,6 +55,30 @@ class SecretsTests(unittest.TestCase):
                 require_secret(MAILBOX_ENV, MAILBOX_ACCOUNT, runner=runner)
         self.assertNotIn("should-not-be-used", str(caught.exception))
         self.assertIn(MAILBOX_ENV, str(caught.exception))
+
+    def test_resend_key_uses_the_environment_then_the_keychain(self) -> None:
+        self.assertEqual("RESEND_API_KEY", RESEND_ENV)
+        self.assertEqual("resend-api-key", RESEND_ACCOUNT)
+
+        def runner(argv: list[str]) -> subprocess.CompletedProcess[str]:
+            raise AssertionError(argv)
+
+        with patch.dict("os.environ", {RESEND_ENV: "from-the-environment"}, clear=False):
+            value = read_secret(RESEND_ENV, RESEND_ACCOUNT, runner=runner)
+        self.assertEqual("from-the-environment", value)
+
+        seen: list[list[str]] = []
+
+        def keychain(argv: list[str]) -> subprocess.CompletedProcess[str]:
+            seen.append(argv)
+            return subprocess.CompletedProcess(argv, 0, stdout="from-the-keychain\n", stderr="no")
+
+        with patch.dict("os.environ", {RESEND_ENV: ""}, clear=False), patch(
+            "newsletter_brief.secrets.sys.platform", "darwin"
+        ):
+            value = read_secret(RESEND_ENV, RESEND_ACCOUNT, runner=keychain)
+        self.assertEqual("from-the-keychain", value)
+        self.assertIn(RESEND_ACCOUNT, seen[0])
 
     def test_redact_replaces_known_secrets(self) -> None:
         secret = "mailbox-secret-value"

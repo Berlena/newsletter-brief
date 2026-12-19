@@ -14,6 +14,8 @@ LLM_ACCOUNT = "llm"
 MAILBOX_ENV = "NEWSLETTER_BRIEF_MAILBOX_PASSWORD"
 LLM_API_ENV = "LLM_API_KEY"
 LEGACY_API_ENV = "OPENAI_API_KEY"
+RESEND_ENV = "RESEND_API_KEY"
+RESEND_ACCOUNT = "resend-api-key"
 
 Runner = Callable[[list[str]], subprocess.CompletedProcess[str]]
 
