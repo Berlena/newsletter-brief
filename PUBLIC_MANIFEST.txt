@@ -11,8 +11,8 @@ demo/ungrounded_response.json
 docs/index.html
 docs/own-inbox-example.png
 docs/screenshot.png
-docs/assets/email/gist-mascot-blink.png
-docs/assets/email/gist-mascot-waving.png
+docs/assets/email/gist-mascot-blink.gif
+docs/assets/email/gist-mascot-waving.gif
 docs/assets/email/icon-ai.png
 docs/assets/email/icon-ber.png
 docs/assets/email/icon-chat.png

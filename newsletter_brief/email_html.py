@@ -61,8 +61,8 @@ _TOPIC = {
 _HOSTED = Path(__file__).resolve().parents[1] / "docs" / "assets" / "email"
 _ASSET_BASE = DEFAULT_ASSET_BASE_URL
 
-BLINK_FILE = "gist-mascot-blink.png"
-WAVE_FILE = "gist-mascot-waving.png"
+BLINK_FILE = "gist-mascot-blink.gif"
+WAVE_FILE = "gist-mascot-waving.gif"
 MODEL_FILE = "model-mania.png"
 
 
@@ -77,7 +77,7 @@ MODEL_SRC = asset_url(MODEL_FILE, DEFAULT_ASSET_BASE_URL)
 
 
 def mascot_files() -> tuple[tuple[str, Path], tuple[str, Path]]:
-    """Hosted PNG path for the blink and wave mascots."""
+    """Hosted GIF path for the blink and wave mascots."""
 
     return (
         (BLINK_FILE, _HOSTED / BLINK_FILE),
