@@ -94,6 +94,9 @@ class MailerTests(unittest.TestCase):
         self.assertNotIn("image/png", rendered)
         self.assertNotIn("multipart/related", rendered)
         self.assertIn(BLINK_SRC, decoded)
+        self.assertIn(WAVE_SRC, decoded)
+        self.assertTrue(BLINK_SRC.endswith("/gist-mascot-blink.gif"))
+        self.assertTrue(WAVE_SRC.endswith("/gist-mascot-waving.gif"))
 
     def test_bcc_is_set_without_replacing_the_to_address(self) -> None:
         fake = FakeSMTP()

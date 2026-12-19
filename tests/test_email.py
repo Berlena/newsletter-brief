@@ -217,17 +217,30 @@ class ManySectionTests(unittest.TestCase):
         self.assertNotIn("Third fact", html)
 
 
-class MascotPngTests(unittest.TestCase):
-    def test_hosted_mascot_pngs_exist(self) -> None:
+class MascotGifTests(unittest.TestCase):
+    def test_hosted_mascot_gifs_match_package_assets(self) -> None:
+        from pathlib import Path
+
         files = mascot_files()
         self.assertEqual(
-            ("gist-mascot-blink.png", "gist-mascot-waving.png"),
+            ("gist-mascot-blink.gif", "gist-mascot-waving.gif"),
             tuple(item[0] for item in files),
         )
-        for _name, path in files:
+        package = Path(__file__).resolve().parents[1] / "newsletter_brief" / "assets"
+        hosted = Path(__file__).resolve().parents[1] / "docs" / "assets" / "email"
+        for name, path in files:
             data = path.read_bytes()
-            self.assertTrue(data.startswith(b"\x89PNG"), path.name)
+            self.assertTrue(data.startswith(b"GIF89a"), path.name)
+            self.assertGreater(data.count(b"\x21\xf9"), 1, path.name)
+            self.assertEqual(data, (package / name).read_bytes(), name)
             self.assertIn("docs/assets/email", str(path))
+        self.assertFalse((hosted / "gist-mascot-blink.png").exists())
+        self.assertFalse((hosted / "gist-mascot-waving.png").exists())
+        html = render_email(_brief())
+        self.assertIn('src="https://berlena.github.io/newsletter-brief/assets/email/gist-mascot-blink.gif"', html)
+        self.assertIn('src="https://berlena.github.io/newsletter-brief/assets/email/gist-mascot-waving.gif"', html)
+        self.assertNotIn("gist-mascot-blink.png", html)
+        self.assertNotIn("gist-mascot-waving.png", html)
 
 
 class QuietDayEmailTests(unittest.TestCase):
