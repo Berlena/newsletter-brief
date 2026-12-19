@@ -5,13 +5,18 @@ the summary if it was actually in the source. Anything else gets rejected.**
 
 I'd rather miss a story than read one the model made up. This repo is a small
 runnable morning brief. The checked-in demo uses fictional newsletters, so you
-can see how that rule works.
-You can also point the same program at your own mailbox.
+can see how that rule works. You can also point the same program at your own
+mailbox.
+
+The same run fetches the market figures itself, keeps each source as a
+clickable link, and can email a short HTML copy. Delivery is SMTP by default,
+including Gmail, or the Resend API. The model call uses any OpenAI-compatible
+endpoint, including an EU-hosted API such as Mistral.
 
 [Live synthetic demo](https://berlena.github.io/newsletter-brief/) ·
 [Publication boundary](PUBLICATION_BOUNDARY.md) · MIT licensed
 
-![the gist: a weekend-style morning brief with the glasses mascot, five things to know, and a Radar tab](docs/screenshot.png)
+![the gist: a synthetic morning brief with the glasses mascot, five things to know, and a Radar tab](docs/screenshot.png)
 
 Every publication, person, excerpt and link in that screenshot is fictional.
 
@@ -29,6 +34,9 @@ still click through on anything I'm going to repeat. But it can't invent a sourc
 
 The numbers in the figures box are not written by the model. A separate fetch
 gets them. If a fetch fails, that figure says "unavailable".
+
+Each story keeps a clickable link to the source it came from. The link check
+still applies to that URL.
 
 You can watch the link check fail on purpose. `demo/ungrounded_response.json`
 is the same brief with one invented link:
@@ -184,9 +192,10 @@ python -m newsletter_brief run --config config.toml
 The page is one HTML file called the gist. Body type is Lena Air at 18px,
 weight 400. Headings are weight 500. If Lena Air does not load, the browser
 uses a system face. The top items and the big story are open. Category
-stories start closed: the headline and the source stay visible, and a click
-opens the rest. Expand all sits next to the light/dark control. Markets,
-Model Mania, the HN and Reddit pulse, and Luma Berlin share one Radar grid.
+stories start closed: the headline and the source stay visible, the source
+name is a link, and a click opens the rest. Expand all sits next to the
+light/dark control. Markets, Model Mania, the HN and Reddit pulse, and Luma
+Berlin share one Radar grid.
 The glasses take the color of the section in view, and of a Radar box while
 the pointer is over it. The file does not need a network connection after it
 has been written.
@@ -202,9 +211,10 @@ unless the folder has no matching mail.
 
 6. Optional: email the file to yourself. In `config.toml`, set
 `delivery.enabled` to true. The default provider is SMTP: set the SMTP host,
-and the program uses the same login and the same app password. You can set
-`delivery.provider` to `"resend"` instead. Then set `delivery.from_email` to
-an address on a domain verified in Resend, and put the API key in
+and the program uses the same login and the same app password. Gmail uses
+`smtp.gmail.com` on port 587. You can set `delivery.provider` to `"resend"`
+instead. Then set `delivery.from_email` to an address on a domain verified
+in Resend, such as `brief@example.com`, and put the API key in
 `RESEND_API_KEY` or the keychain account `resend-api-key`. SMTP host and port
 can stay at their defaults. The From line uses the brief title, or
 `delivery.sender_name` when that is set, so the inbox shows a name instead of
@@ -212,6 +222,11 @@ the raw address. The subject is a short preview of the headlines. Add
 addresses under `delivery.bcc` when you want a partner or a friend to receive
 it without seeing each other's addresses. Leave delivery false if you only
 want the file.
+
+The emailed HTML stays under 85 KB. Icons and the animated mascots
+(`gist-mascot-blink.gif` and `gist-mascot-waving.gif`) load from
+`docs/assets/email/` on GitHub Pages. The message carries no image
+attachments.
 
 Luma invites in the mailbox become Berlin tickets. The box is left out when
 there are none, and a macro date such as a Fed meeting is not a ticket.
@@ -539,6 +554,8 @@ mail, does not call the provider.
   different model is dropped. A comparison has to say who claims it.
   The block does not quote scores. A failed fetch is a log warning and no
   block.
+- The emailed HTML is kept under 85 KB. Images are hosted URLs. The message
+  carries no image attachments.
 - The page is one file for one person. It is not a hosted service.
 - The synthetic demo refuses anything that is not marked synthetic. A real
   run reads the mailbox at the moment you run it and does not write that
