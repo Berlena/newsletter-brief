@@ -93,6 +93,7 @@ show = []
         config = load_config(path)
         self.assertEqual(24, config.mailbox.hours)
         self.assertEqual((), config.figures)
+        self.assertEqual("curated for friends", config.audience)
 
     def test_password_field_is_rejected(self) -> None:
         text = (ROOT / "config.example.toml").read_text(encoding="utf-8")

@@ -1085,7 +1085,7 @@ def _tagline(subtitle: str) -> str:
 def render_html(
     brief: Brief,
     *,
-    audience: str = "curated for Lena & friends",
+    audience: str = "curated for friends",
     subtitle: str = DEFAULT_SUBTITLE,
 ) -> str:
     """Render the public demo or a personal brief page."""
@@ -1122,8 +1122,7 @@ def render_html(
     )
     tabs: list[str] = []
     if brief.top_lines and not quiet:
-        label = "Top 3" if len(brief.top_lines) == 3 else f"Top {len(brief.top_lines)}"
-        tabs.append(_tab("top3", label, "top"))
+        tabs.append(_tab("top3", "30 seconds", "top"))
     if not quiet:
         tabs.append(_tab("big", "Big Story", "big"))
     for index, (section, anchor) in enumerate(zip(brief.sections, anchors, strict=True)):
@@ -1134,12 +1133,10 @@ def render_html(
     top_html = ""
     if brief.top_lines and not quiet:
         cards = "".join(_top_card(index, line) for index, line in enumerate(brief.top_lines, start=1))
-        count = len(brief.top_lines)
-        noun = "thing" if count == 1 else "things"
         top_html = (
             '<section class="top3 wrap" id="top3">'
             f'<div class="sec-head" style="--c:var(--big)">{_icon("top")}'
-            f"<h2>{count} {noun} to know</h2></div>"
+            "<h2>30 seconds</h2></div>"
             f'<div class="top3-grid">{cards}</div>'
             "</section>"
         )
