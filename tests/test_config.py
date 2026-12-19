@@ -32,7 +32,7 @@ class ConfigTests(unittest.TestCase):
         self.assertEqual(2, config.memory.days)
         self.assertFalse(config.model_mania.enabled)
         self.assertEqual(60, config.model_mania.window_hours)
-        self.assertEqual("curated for Lena & friends", config.audience)
+        self.assertEqual("curated for friends", config.audience)
         self.assertEqual("the newsletter of the too many newsletters", config.subtitle)
         self.assertEqual((), config.delivery.bcc)
         self.assertTrue(config.luma.enabled)
