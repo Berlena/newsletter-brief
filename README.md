@@ -200,10 +200,9 @@ The glasses take the color of the section in view, and of a Radar box while
 the pointer is over it. The file does not need a network connection after it
 has been written.
 
-![An earlier own-inbox sample. The current page uses the gist layout above.](docs/own-inbox-example.png)
+![The gist email layout from the synthetic demo.](docs/email-preview.png)
 
-The words in that picture are fictional. The figure values are sample numbers
-from a test, not a live quote. Bitcoin is "unavailable" on purpose.
+The words and figures in that picture are fictional.
 
 To try the page before connecting a mailbox, save a few newsletters as `.eml`
 files in a folder and add `--eml-dir` with that folder. You still need a model
