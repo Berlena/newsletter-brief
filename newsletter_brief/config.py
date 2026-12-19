@@ -183,7 +183,7 @@ class AppConfig:
     small_model: str | None = None
     relevance_min: int = 40
     model_mania: ModelManiaConfig = ModelManiaConfig()
-    audience: str = "curated for Lena & friends"
+    audience: str = "curated for friends"
     subtitle: str = DEFAULT_SUBTITLE
     luma: LumaConfig = LumaConfig()
     pulse: PulseConfig = PulseConfig()
@@ -291,7 +291,7 @@ def load_config(path: Path) -> AppConfig:
 
     title = _text(raw.get("title", "Your Morning Brief"), "title", maximum=80)
     audience = _text(
-        raw.get("audience", "curated for Lena & friends"),
+        raw.get("audience", "curated for friends"),
         "audience",
         maximum=80,
     )
