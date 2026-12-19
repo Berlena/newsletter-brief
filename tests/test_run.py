@@ -390,7 +390,10 @@ class RunTests(unittest.TestCase):
             self.assertIn("main vote", html)
             assert responses.request is not None
             payload = json.loads(responses.request["messages"][1]["content"])  # type: ignore[index]
-            self.assertIn(url, [item["source_url"] for item in payload["items"]])
+            tokens = [item["source_url"] for item in payload["items"]]
+            self.assertTrue(tokens)
+            self.assertTrue(all(isinstance(token, str) and token.startswith("u") for token in tokens))
+            self.assertIn(url, html)
             self.assertTrue(any("items before prefilter:" in line for line in records))
 
         with tempfile.TemporaryDirectory() as temp:
@@ -408,18 +411,20 @@ class RunTests(unittest.TestCase):
                 patch.dict(os.environ, env, clear=False),
                 patch("newsletter_brief.figures._http_get", side_effect=figure_bytes),
                 patch("newsletter_brief.run.datetime", FrozenDateTime),
+                self.assertLogs("newsletter_brief", level="WARNING") as logs,
             ):
-                with self.assertRaises(Exception) as caught:
-                    run_brief(
-                        config,
-                        eml_dir=mail,
-                        send=False,
-                        now=FROZEN,
-                        client=SimpleNamespace(chat=SimpleNamespace(completions=responses_bad)),
-                        feed_get=lambda feed_url: rss,
-                    )
-            self.assertIn("absent from the input feed", str(caught.exception))
-            self.assertFalse((root / "brief.html").exists())
+                run_brief(
+                    config,
+                    eml_dir=mail,
+                    send=False,
+                    now=FROZEN,
+                    client=SimpleNamespace(chat=SimpleNamespace(completions=responses_bad)),
+                    feed_get=lambda feed_url: rss,
+                )
+            html = (root / "brief.html").read_text(encoding="utf-8")
+            self.assertIn("Library budget vote", html)
+            self.assertNotIn("invented.example", html)
+            self.assertIn("unverified", "\n".join(logs.output).casefold())
 
     def test_a_rerun_with_no_new_mail_keeps_the_brief_unless_forced(self) -> None:
         responses = FakeResponses(json.dumps(sample_edition()))

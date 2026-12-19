@@ -8,6 +8,7 @@ flip. The browser page keeps its own layout.
 
 from __future__ import annotations
 
+import re
 from datetime import date
 from html import escape
 from pathlib import Path
@@ -94,6 +95,10 @@ def related_images(html: str) -> tuple[tuple[str, Path, str], ...]:
             found.append((cid, path, "gif"))
     if MODEL_SRC in html:
         found.append((MODEL_CID, _ASSETS / "model-mania.png", "png"))
+    for kind in _ICON:
+        cid = f"icon-{kind}"
+        if f"cid:{cid}" in html:
+            found.append((cid, _ASSETS / f"{cid}.png", "png"))
     return tuple(found)
 
 
@@ -130,80 +135,19 @@ details.gp-fold[open] > summary .gp-chev {{ transform: rotate(-135deg) !importan
 """
 
 _ICON = {
-    "seconds": (
-        "#eef2fa",
-        "#7c93c3",
-        '<path d="M4 6.5h2M4 12h2M4 17.5h2"></path><path d="M10 6.5h10M10 12h10M10 17.5h7"></path>',
-    ),
-    "story": (
-        "#eef2fa",
-        "#7c93c3",
-        '<circle cx="12" cy="12" r="8"></circle><circle cx="12" cy="12" r="3.2"></circle>'
-        '<path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22"></path>',
-    ),
-    "hits": (
-        "#f9e4e0",
-        "#d97a68",
-        '<path d="M12 3.5c.6 3.2-.9 4.6-2.4 6.2C8 11.4 6.5 13 6.5 15.6a5.5 5.5 0 0 0 11 0c0-2-.9-3.4-2-4.6'
-        '-.3 1.2-1 2-2 2.4.6-3.4-.2-6.8-1.5-9.9z"></path>',
-    ),
-    "numbers": (
-        "#ddeaf0",
-        "#5b9ea5",
-        '<path d="M3 16.5l4.5-5 3.5 3 4-6 2.5 2.5L21 6"></path><path d="M17.5 6H21v3.5"></path>',
-    ),
-    "read": (
-        "#fbf3ec",
-        "#d49a6a",
-        '<path d="M7 4.5h10a1 1 0 0 1 1 1V20l-6-3.2L6 20V5.5a1 1 0 0 1 1-1z"></path>',
-    ),
-    "ai": (
-        "#f3f0fa",
-        "#9b8ec7",
-        '<rect x="6" y="6" width="12" height="12" rx="3"></rect>'
-        '<path d="M9.5 3v3M14.5 3v3M9.5 18v3M14.5 18v3M3 9.5h3M3 14.5h3M18 9.5h3M18 14.5h3"></path>'
-        '<path d="M12 9.3l.8 1.9 1.9.8-1.9.8-.8 1.9-.8-1.9-1.9-.8 1.9-.8z"></path>',
-    ),
-    "fin": (
-        "#edf6f1",
-        "#6ea68e",
-        '<ellipse cx="12" cy="6.5" rx="7" ry="2.8"></ellipse>'
-        '<path d="M5 6.5v5c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8v-5"></path>'
-        '<path d="M5 11.5v5c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8v-5"></path>',
-    ),
-    "vc": (
-        "#fbf3ec",
-        "#d49a6a",
-        '<path d="M12 4a8 8 0 1 0 8 8h-8z"></path><path d="M12 12V4"></path>',
-    ),
-    "pol": (
-        "#e8eef6",
-        "#6d84ad",
-        '<path d="M4 10h16M12 4l8 6H4z"></path>'
-        '<path d="M6 10v7M10 10v7M14 10v7M18 10v7M3 17h18"></path>',
-    ),
-    "chat": (
-        "#fdeee8",
-        "#d97a68",
-        '<path d="M6 6h12a2 2 0 0 1 2 2v6.5a2 2 0 0 1-2 2H11l-3.5 3v-3H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"></path>',
-    ),
-    "mkt": (
-        "#ddeaf0",
-        "#5b9ea5",
-        '<path d="M3 16.5l4.5-5 3.5 3 4-6 2.5 2.5L21 6"></path><path d="M17.5 6H21v3.5"></path>',
-    ),
-    "pulse": (
-        "#f9e4e0",
-        "#d97a68",
-        '<path d="M12 3.5c.6 3.2-.9 4.6-2.4 6.2C8 11.4 6.5 13 6.5 15.6a5.5 5.5 0 0 0 11 0c0-2-.9-3.4-2-4.6'
-        '-.3 1.2-1 2-2 2.4.6-3.4-.2-6.8-1.5-9.9z"></path>',
-    ),
-    "ber": (
-        "#f7e3e8",
-        "#cd7590",
-        '<path d="M4 7.5A1.5 1.5 0 0 1 5.5 6h13A1.5 1.5 0 0 1 20 7.5V10a2 2 0 0 0 0 4v2.5a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 16.5V14a2 2 0 0 0 0-4z"></path>'
-        '<path d="M14.5 6v2M14.5 11v2M14.5 16v2"></path>',
-    ),
+    "seconds": ("#eef2fa", "#7c93c3"),
+    "story": ("#eef2fa", "#7c93c3"),
+    "hits": ("#f9e4e0", "#d97a68"),
+    "numbers": ("#ddeaf0", "#5b9ea5"),
+    "read": ("#fbf3ec", "#d49a6a"),
+    "ai": ("#f3f0fa", "#9b8ec7"),
+    "fin": ("#edf6f1", "#6ea68e"),
+    "vc": ("#fbf3ec", "#d49a6a"),
+    "pol": ("#e8eef6", "#6d84ad"),
+    "chat": ("#fdeee8", "#d97a68"),
+    "mkt": ("#ddeaf0", "#5b9ea5"),
+    "pulse": ("#f9e4e0", "#d97a68"),
+    "ber": ("#f7e3e8", "#cd7590"),
 }
 
 _KIND_BG = {
@@ -297,36 +241,96 @@ def _distinct_stories(brief: Brief) -> list[Story]:
     return found
 
 
+def _line_tokens(text: str) -> set[str]:
+    return {word for word in re.findall(r"[a-z0-9]+", text.casefold()) if len(word) > 3}
+
+
+def _story_blob(story: Story) -> str:
+    return " ".join(
+        part
+        for part in (
+            story.title,
+            story.summary,
+            story.key_fact,
+            story.why_it_matters,
+            story.source_label,
+        )
+        if part
+    )
+
+
+def _match_story(line: str, stories: list[Story]) -> Story | None:
+    """Pick the unused story this 30-second headline is actually about."""
+
+    line_tokens = _line_tokens(line)
+    scored: list[tuple[int, Story]] = []
+    for story in stories:
+        blob = _story_blob(story)
+        shared = len(line_tokens & _line_tokens(blob))
+        if repeats_stated_fact(line, story.title, story.summary, story.key_fact):
+            shared += 8
+        if story.source_label and story.source_label.casefold() in line.casefold():
+            shared += 2
+        if shared:
+            scored.append((shared, story))
+    if not scored:
+        return None
+    scored.sort(key=lambda item: item[0], reverse=True)
+    best_score, best = scored[0]
+    if len(scored) > 1 and scored[1][0] == best_score:
+        return None
+    return best
+
+
+def _takeaway_short(brief: Brief, headline: str, story: Story) -> str:
+    copy = card_copy(story)
+    blocked = [headline]
+    if story.source_url and _norm_url(story.source_url) == _norm_url(brief.lead_story.source_url):
+        lead_copy = card_copy(brief.lead_story)
+        blocked.extend(
+            [lead_copy.summary, lead_copy.why_it_matters, brief.why_this_matters, brief.opening_note]
+        )
+    for candidate in (copy.summary, copy.why_it_matters, copy.key_fact):
+        short = _fresh(candidate, *blocked)
+        if short:
+            return short
+    return ""
+
+
 def _takeaways(brief: Brief) -> list[tuple[str, str, Story]]:
-    """One 30-second item per distinct story. No fixed count."""
+    """Bind each 30-second headline to the story it describes.
+
+    Facts and stories are separate lists. Pairing them by index shifts every
+    summary and source when the model writes the facts in a different order
+    from the lead and section cards.
+    """
 
     sources = _distinct_stories(brief)
     if not sources:
         return []
     lines = [" ".join(line.split()) for line in brief.top_lines if line.strip()]
     items: list[tuple[str, str, Story]] = []
-    for index, story in enumerate(sources):
-        copy = card_copy(story)
-        if lines:
+    unused = list(sources)
+    if lines:
+        matched = [_match_story(headline, sources) for headline in lines]
+        if any(story is not None for story in matched):
+            for headline in lines:
+                story = _match_story(headline, unused)
+                if story is None:
+                    continue
+                unused.remove(story)
+                items.append((headline, _takeaway_short(brief, headline, story), story))
+            return items
+        for index, story in enumerate(sources):
             if index >= len(lines):
                 break
             headline = lines[index]
-        elif _norm_url(story.source_url) == _norm_url(brief.lead_story.source_url) and story.source_url:
+            items.append((headline, _takeaway_short(brief, headline, story), story))
+        return items
+    for story in sources:
+        if _norm_url(story.source_url) == _norm_url(brief.lead_story.source_url) and story.source_url:
             continue
-        else:
-            headline = story.title
-        blocked = [headline]
-        if story.source_url and _norm_url(story.source_url) == _norm_url(brief.lead_story.source_url):
-            lead_copy = card_copy(brief.lead_story)
-            blocked.extend(
-                [lead_copy.summary, lead_copy.why_it_matters, brief.why_this_matters, brief.opening_note]
-            )
-        short = ""
-        for candidate in (copy.summary, copy.why_it_matters, copy.key_fact):
-            short = _fresh(candidate, *blocked)
-            if short:
-                break
-        items.append((headline, short, story))
+        items.append((story.title, _takeaway_short(brief, story.title, story), story))
     return items
 
 
@@ -386,18 +390,20 @@ def _mascot_img(src: str, alt: str, size: int) -> str:
     )
 
 
-def _icon(kind: str) -> str:
-    background, accent, paths = _ICON[kind]
-    svg = (
-        '<svg aria-hidden="true" fill="none" height="16" stroke="currentColor" '
-        'stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" '
-        f'style="display:inline-block;vertical-align:middle;width:16px;height:16px;color:{accent};" '
-        f'viewBox="0 0 24 24" width="16">{paths}</svg>'
+def _icon_img(kind: str) -> str:
+    cid = f"icon-{kind}"
+    return (
+        f'<img alt="" height="16" width="16" src="cid:{cid}" '
+        f'style="display:block;width:16px;height:16px;border:0;margin:7px auto;">'
     )
+
+
+def _icon(kind: str) -> str:
+    background, _accent = _ICON[kind]
     return (
         f'<span style="display:inline-block;width:30px;height:30px;border-radius:9px;'
         f"background:{background};background-color:{background};{_ICON_SHEEN}"
-        f'text-align:center;line-height:28px;vertical-align:middle;">{svg}</span>'
+        f'text-align:center;vertical-align:middle;">{_icon_img(kind)}</span>'
     )
 
 
@@ -517,12 +523,7 @@ def glance_lines(brief: Brief) -> list[str]:
 
     shorts = [" ".join(line.split()) for line in brief.top_lines if line and line.strip()]
     if shorts:
-        shown = [
-            " ".join(headline.split())
-            for headline, _short, _story in _takeaways(brief)
-            if headline.strip()
-        ]
-        return shown or shorts
+        return shorts
     found: list[str] = []
     seen: set[str] = set()
     lead = " ".join(brief.lead_story.title.split())
@@ -616,9 +617,11 @@ def _band(chips_in: list[tuple[str, str]]) -> str:
         f'<div style="line-height:1;text-align:center;">{"".join(chips)}</div></div>'
     )
     # Solid periwinkle behind the sheen so Gmail and Outlook keep a pill.
-    column = _table(
-        _BAND,
-        _tr(
+    inner = (
+        f'<table role="presentation" align="center" cellpadding="0" cellspacing="0" border="0" '
+        f'{_paint(_BAND)}border-collapse:collapse;margin:0 auto;max-width:560px;border-radius:18px;" '
+        f'class="gp-glass">'
+        + _tr(
             _BAND,
             _td(
                 _BAND,
@@ -630,9 +633,16 @@ def _band(chips_in: list[tuple[str, str]]) -> str:
                 ),
                 css="gp-glass",
             ),
-        ),
-        css="gp-glass",
-        extra="max-width:560px;border-radius:18px;",
+        )
+        + "</table>"
+    )
+    column = (
+        '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" '
+        f'{_paint(_CANVAS)}border-collapse:collapse;width:100%;">'
+        "<tr>"
+        f'<td align="center" bgcolor="{_CANVAS}" style="background-color:{_CANVAS};background:{_CANVAS};'
+        'border:0;text-align:center;padding:0;">'
+        f"{inner}</td></tr></table>"
     )
     return _tr(
         _CANVAS,
@@ -894,7 +904,7 @@ def _compare_line() -> str:
 def _model_mark() -> str:
     image = (
         f'<img alt="" height="16" width="16" src="{escape(MODEL_SRC, quote=True)}" '
-        f'style="display:inline-block;vertical-align:middle;width:16px;height:16px;border:0;">'
+        f'style="display:block;width:16px;height:16px;border:0;margin:7px auto;">'
     )
     return (
         f'<span style="display:inline-block;width:30px;height:30px;border-radius:9px;'

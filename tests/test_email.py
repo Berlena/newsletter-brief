@@ -413,5 +413,121 @@ class SourceLinkTests(unittest.TestCase):
         self.assertIn("color: var(--ink2)", page)
 
 
+class GmailLayoutTests(unittest.TestCase):
+    def test_category_pills_are_centered_with_nested_tables(self) -> None:
+        html = render_email(_brief())
+        band = html.split('class="gp-band"', 2)[-1]
+        self.assertIn('<table role="presentation" width="100%"', html)
+        self.assertIn('<table role="presentation" align="center"', html)
+        self.assertIn("margin:0 auto", html)
+        self.assertIn('align="center"', band)
+
+    def test_section_icons_are_cid_pngs_not_svg(self) -> None:
+        from newsletter_brief.email_html import related_images
+
+        html = render_email(_brief())
+        self.assertNotIn("<svg", html)
+        self.assertIn('src="cid:icon-seconds"', html)
+        self.assertIn('src="cid:icon-story"', html)
+        self.assertIn('src="cid:icon-numbers"', html)
+        self.assertIn('width="16"', html)
+        self.assertIn("display:block", html)
+        images = related_images(html)
+        names = {item[0] for item in images}
+        self.assertIn("icon-seconds", names)
+        self.assertIn("icon-story", names)
+        self.assertIn("icon-numbers", names)
+        for cid, path, subtype in images:
+            if cid.startswith("icon-"):
+                self.assertEqual("png", subtype)
+                self.assertTrue(path.read_bytes().startswith(b"\x89PNG"))
+
+
+class ThirtySecondBindingTests(unittest.TestCase):
+    def test_headlines_stay_with_their_own_summary_and_source(self) -> None:
+        lead = Story(
+            title="Harbor officials open the G20 summit",
+            summary="Harbor Daily says the G20 summit opened this morning.",
+            why_it_matters="The summit sets the week's trade talks.",
+            key_fact="Summit opened",
+            source_label="Harbor Daily",
+            source_url="https://harbor-daily.example/g20",
+        )
+        lutnick = Story(
+            title="A commerce note on Howard roles",
+            summary="The finance letter profiles Howard and the commerce desk.",
+            why_it_matters="The desk shapes the next tariff note.",
+            key_fact="Commerce desk",
+            source_label="Ledger Notes",
+            source_url="https://ledger-notes.example/howard",
+        )
+        lyria = Story(
+            title="A lab ships the Lyria music model",
+            summary="The AI letter says Lyria can write a short song.",
+            why_it_matters="Music tools are showing up in more apps.",
+            key_fact="Lyria music model",
+            source_label="Model Notes",
+            source_url="https://model-notes.example/lyria",
+        )
+        reddit = Story(
+            title="Reddit names one million moderators",
+            summary="The forum letter counts one million volunteer moderators.",
+            why_it_matters="The count shows how the forum is staffed.",
+            key_fact="One million moderators",
+            source_label="Forum Notes",
+            source_url="https://forum-notes.example/mods",
+        )
+        brief = Brief(
+            synthetic=False,
+            title="the gist",
+            edition="Thursday",
+            edition_date=date(2026, 12, 17),
+            read_time_minutes=4,
+            opening_note="",
+            why_this_matters="",
+            top_lines=(
+                "Harbor officials open the G20 summit",
+                "A commerce note on Howard roles",
+                "A lab ships the Lyria music model",
+                "Reddit names one million moderators",
+            ),
+            lead_story=lutnick,
+            sections=(
+                Section(name="Politics", stories=(lead,)),
+                Section(name="AI", stories=(lyria,)),
+                Section(name="Tech", stories=(reddit,)),
+            ),
+            public_demo=False,
+        )
+        html = render_email(brief)
+        block = html.split('id="seconds"', 1)[1].split('id="story"', 1)[0]
+        expected = (
+            ("Harbor officials open the G20 summit", "G20 summit opened this morning", "via Harbor Daily", "https://harbor-daily.example/g20"),
+            ("A commerce note on Howard roles", "", "via Ledger Notes", "https://ledger-notes.example/howard"),
+            ("A lab ships the Lyria music model", "Lyria can write a short song", "via Model Notes", "https://model-notes.example/lyria"),
+            ("Reddit names one million moderators", "one million volunteer moderators", "via Forum Notes", "https://forum-notes.example/mods"),
+        )
+        positions = []
+        for headline, summary, via, url in expected:
+            head_at = block.index(headline)
+            via_at = block.index(via, head_at)
+            self.assertLess(head_at, via_at)
+            if summary:
+                summary_at = block.index(summary, head_at)
+                self.assertLess(head_at, summary_at)
+                self.assertLess(summary_at, via_at)
+            self.assertIn(f'href="{url}"', block[head_at:via_at + len(via) + 80])
+            positions.append(head_at)
+        self.assertEqual(positions, sorted(positions))
+        # A shifted pairing would put the Howard summary under the G20 headline.
+        g20 = block.split("Harbor officials open the G20 summit", 1)[1].split(
+            "A commerce note on Howard roles", 1
+        )[0]
+        self.assertIn("G20 summit opened", g20)
+        self.assertNotIn("Howard and the commerce desk", g20)
+        self.assertIn("via Harbor Daily", g20)
+        self.assertNotIn("via Ledger Notes", g20)
+
+
 if __name__ == "__main__":
     unittest.main()

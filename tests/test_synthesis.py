@@ -636,5 +636,113 @@ class RetryAndCostTests(unittest.TestCase):
         self.assertFalse(brief.public_demo)
 
 
+_TRACKING_HEX = "a1b2c3d4e5f60718293a4b5c6d7e8f90" * 8
+_TRACKING_URL = "https://tracking.example/v2/c/" + _TRACKING_HEX
+
+
+def _tracking_feed() -> NewsletterFeed:
+    return NewsletterFeed(
+        synthetic=False,
+        edition_date=date(2026, 11, 18),
+        items=(
+            NewsletterItem(
+                item_id="m1",
+                publication="Harbor Daily",
+                topic="Markets",
+                title="A long tracking link",
+                excerpt="The letter points at one tracked story.",
+                source_url=_TRACKING_URL,
+            ),
+        ),
+    )
+
+
+def _tracking_payload(source_url: str) -> dict[str, object]:
+    story = {
+        "title": "A long tracking link",
+        "summary": "Harbor Daily points at one tracked story.",
+        "why_it_matters": "The tracked link is the only item.",
+        "key_fact": "One tracked story",
+        "source_label": "Harbor Daily",
+        "source_url": source_url,
+        "reactions": "",
+        "context": "",
+        "context_source": "",
+    }
+    return {
+        "title": "Your Morning Brief",
+        "edition": "Wednesday brief",
+        "date": "2026-11-18",
+        "read_time_minutes": 3,
+        "opening_note": "",
+        "why_this_matters": "The tracked story is the only item.",
+        "facts": ["A long tracking link is the item"],
+        "lead_story": story,
+        "sections": [],
+        "events": [],
+    }
+
+
+class UrlTokenTests(unittest.TestCase):
+    def test_prompt_uses_short_ids_and_resolves_them(self) -> None:
+        completions = FakeCompletions(json.dumps(_tracking_payload("u1")))
+        brief = live_edition_synthesis(
+            _tracking_feed(),
+            api_key="k",
+            model="mock-model",
+            base_url=DEFAULT_BASE_URL,
+            title="Your Morning Brief",
+            client=_client(completions),
+        )
+        payload = json.loads(completions.request["messages"][1]["content"])
+        self.assertEqual(["u1"], [item["source_url"] for item in payload["items"]])
+        self.assertNotIn(_TRACKING_URL, completions.request["messages"][1]["content"])
+        self.assertEqual(_TRACKING_URL, brief.lead_story.source_url)
+
+    def test_verbatim_input_urls_are_still_accepted(self) -> None:
+        brief = live_edition_synthesis(
+            _tracking_feed(),
+            api_key="k",
+            model="mock-model",
+            base_url=DEFAULT_BASE_URL,
+            title="Your Morning Brief",
+            client=_client(FakeCompletions(json.dumps(_tracking_payload(_TRACKING_URL)))),
+        )
+        self.assertEqual(_TRACKING_URL, brief.lead_story.source_url)
+
+    def test_a_mangled_tracking_url_is_restored(self) -> None:
+        mangled = _TRACKING_URL[:-2] + "ff"
+        self.assertNotEqual(_TRACKING_URL, mangled)
+        brief = live_edition_synthesis(
+            _tracking_feed(),
+            api_key="k",
+            model="mock-model",
+            base_url=DEFAULT_BASE_URL,
+            title="Your Morning Brief",
+            client=_client(FakeCompletions(json.dumps(_tracking_payload(f"  {mangled}  ")))),
+        )
+        self.assertEqual(_TRACKING_URL, brief.lead_story.source_url)
+
+    def test_an_unverified_url_is_dropped_instead_of_crashing(self) -> None:
+        with self.assertLogs("newsletter_brief", level="WARNING") as logs:
+            brief = live_edition_synthesis(
+                _tracking_feed(),
+                api_key="k",
+                model="mock-model",
+                base_url=DEFAULT_BASE_URL,
+                title="Your Morning Brief",
+                client=_client(
+                    FakeCompletions(
+                        json.dumps(_tracking_payload("https://invented.example/not-in-the-feed"))
+                    )
+                ),
+            )
+        self.assertEqual("", brief.lead_story.source_url)
+        self.assertIn("unverified", "\n".join(logs.output).casefold())
+        html = render_email(brief)
+        self.assertIn("A long tracking link", html)
+        self.assertNotIn("invented.example", html)
+
+
 if __name__ == "__main__":
     unittest.main()

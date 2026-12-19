@@ -50,11 +50,13 @@ class TopicSectionTests(unittest.TestCase):
             return html[start : html.find("</details>", start)]
 
         politics = card('id="sec-5"')
-        self.assertIn("M4 10h16", politics)
-        self.assertNotIn("M12 3.5c.6 3.2", politics)
+        self.assertIn("cid:icon-pol", politics)
+        self.assertNotIn("cid:icon-hits", politics)
+        self.assertNotIn("<svg", politics)
         read = card('id="read"')
-        self.assertIn("M7 4.5h10", read)
-        self.assertNotIn("M12 4a8 8", read)
+        self.assertIn("cid:icon-read", read)
+        self.assertNotIn("cid:icon-vc", read)
+        self.assertNotIn("<svg", read)
         self.assertIn("1 story", politics)
         self.assertEqual("3 stories", _count_label(3, "story"))
         self.assertEqual("2 events", _count_label(2, "event"))
