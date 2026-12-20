@@ -10,9 +10,11 @@ from io import BytesIO
 
 from newsletter_brief.mailer import (
     DeliveryError,
+    RESEND_UNSUBSCRIBE_URL,
     from_header,
     resend_from,
     send_brief,
+    send_brief_broadcast,
     send_brief_resend,
     subject_line,
 )
@@ -294,6 +296,128 @@ class ResendMailerTests(unittest.TestCase):
                 api_key=secret,
                 from_email="brief@example.com",
                 recipient="you@example.com",
+                subject="Library vote",
+                html="<p>Hello</p>",
+                opener=failed_status,
+            )
+        self.assertNotIn(secret, str(status_caught.exception))
+
+
+class BroadcastMailerTests(unittest.TestCase):
+    def test_broadcast_posts_json_with_headers_and_unsubscribe_text(self) -> None:
+        opener = FakeResendOpener()
+        html = f'<p>Hello</p><a href="{RESEND_UNSUBSCRIBE_URL}">Unsubscribe</a>'
+        send_brief_broadcast(
+            api_key="re_test_secret_value",
+            from_email="brief@example.com",
+            segment_id="00000000-0000-4000-8000-000000000000",
+            sender_name="📌 the gist",
+            subject="Library vote",
+            html=html,
+            name="the gist · 2026-12-17",
+            opener=opener,
+        )
+        request = opener.request
+        self.assertIsNotNone(request)
+        assert request is not None
+        self.assertEqual("https://api.resend.com/broadcasts", request.full_url)
+        self.assertEqual("POST", request.get_method())
+        self.assertEqual("Bearer re_test_secret_value", request.get_header("Authorization"))
+        self.assertEqual("application/json", request.get_header("Content-type"))
+        self.assertEqual("newsletter-brief", request.get_header("User-agent"))
+        payload = json.loads(request.data.decode("utf-8"))
+        self.assertEqual("00000000-0000-4000-8000-000000000000", payload["segment_id"])
+        self.assertEqual("📌 the gist <brief@example.com>", payload["from"])
+        self.assertEqual("Library vote", payload["subject"])
+        self.assertEqual(html, payload["html"])
+        self.assertIn(RESEND_UNSUBSCRIBE_URL, payload["html"])
+        self.assertIn(f"Unsubscribe: {RESEND_UNSUBSCRIBE_URL}", payload["text"])
+        self.assertEqual("the gist · 2026-12-17", payload["name"])
+        self.assertTrue(payload["send"])
+        self.assertNotIn("to", payload)
+        self.assertNotIn("bcc", payload)
+        self.assertIn("📌 the gist".encode("utf-8"), request.data)
+
+        unnamed = FakeResendOpener()
+        send_brief_broadcast(
+            api_key="re_test_secret_value",
+            from_email="brief@example.com",
+            segment_id="00000000-0000-4000-8000-000000000000",
+            subject="Library vote",
+            html=html,
+            opener=unnamed,
+        )
+        unnamed_payload = json.loads(unnamed.request.data.decode("utf-8"))
+        self.assertEqual("brief@example.com", unnamed_payload["from"])
+        self.assertEqual("Library vote", unnamed_payload["name"])
+
+    def test_broadcast_missing_key_or_segment_does_not_call_the_api(self) -> None:
+        opener = FakeResendOpener()
+        with self.assertRaises(DeliveryError) as missing_key:
+            send_brief_broadcast(
+                api_key="",
+                from_email="brief@example.com",
+                segment_id="00000000-0000-4000-8000-000000000000",
+                subject="Library vote",
+                html="<p>Hello</p>",
+                opener=opener,
+            )
+        self.assertIn("RESEND_API_KEY", str(missing_key.exception))
+        self.assertIsNone(opener.request)
+
+        with self.assertRaises(DeliveryError) as missing_segment:
+            send_brief_broadcast(
+                api_key="re_test_secret_value",
+                from_email="brief@example.com",
+                segment_id="  ",
+                subject="Library vote",
+                html="<p>Hello</p>",
+                opener=opener,
+            )
+        self.assertIn("segment_id", str(missing_segment.exception))
+        self.assertNotIn("re_test_secret_value", str(missing_segment.exception))
+        self.assertIsNone(opener.request)
+
+    def test_broadcast_http_error_does_not_include_the_api_key(self) -> None:
+        secret = "re_test_secret_value"
+        error = urllib.error.HTTPError(
+            "https://api.resend.com/broadcasts",
+            401,
+            f"unauthorized {secret}",
+            hdrs=None,  # type: ignore[arg-type]
+            fp=BytesIO(secret.encode("utf-8")),
+        )
+        opener = FakeResendOpener(error=error)
+        with self.assertRaises(DeliveryError) as caught:
+            send_brief_broadcast(
+                api_key=secret,
+                from_email="brief@example.com",
+                segment_id="00000000-0000-4000-8000-000000000000",
+                subject="Library vote",
+                html="<p>Hello</p>",
+                opener=opener,
+            )
+        self.assertNotIn(secret, str(caught.exception))
+        self.assertIn("sending the brief failed", str(caught.exception))
+
+        network = FakeResendOpener(error=OSError(f"network down {secret}"))
+        with self.assertRaises(DeliveryError) as network_caught:
+            send_brief_broadcast(
+                api_key=secret,
+                from_email="brief@example.com",
+                segment_id="00000000-0000-4000-8000-000000000000",
+                subject="Library vote",
+                html="<p>Hello</p>",
+                opener=network,
+            )
+        self.assertNotIn(secret, str(network_caught.exception))
+
+        failed_status = FakeResendOpener(status=500)
+        with self.assertRaises(DeliveryError) as status_caught:
+            send_brief_broadcast(
+                api_key=secret,
+                from_email="brief@example.com",
+                segment_id="00000000-0000-4000-8000-000000000000",
                 subject="Library vote",
                 html="<p>Hello</p>",
                 opener=failed_status,

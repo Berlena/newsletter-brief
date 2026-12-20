@@ -196,6 +196,8 @@ class ManySectionTests(unittest.TestCase):
         self.assertNotIn("Key fact.", html)
         self.assertIn("It belongs in the brief.", html)
         self.assertIn("That's it for today.", html)
+        self.assertNotIn("{{{RESEND_UNSUBSCRIBE_URL}}}", html)
+        self.assertNotIn(">Unsubscribe<", html)
         self.assertIn(f'src="{BLINK_SRC}"', html)
         self.assertIn(f'src="{WAVE_SRC}"', html)
         self.assertIn('alt="the gist mascot"', html)
@@ -665,11 +667,41 @@ class SizeBudgetTests(unittest.TestCase):
             self.assertLess(raw, budget, f"{label} raw HTML is {raw} bytes")
             self.assertLess(encoded, budget, f"{label} quoted-printable HTML is {encoded} bytes")
             self.assertNotIn("cid:", html)
+            self.assertNotIn("{{{RESEND_UNSUBSCRIBE_URL}}}", html)
         self.assertIn(">Politics<", large)
         self.assertIn("Model Mania", large)
         self.assertIn("HN &amp; Reddit", large)
         self.assertGreaterEqual(large.count("<details"), 10)
         self.assertEqual(9, large.count("1.0842") + large.count("0.8311") + large.count("2644.10") + large.count("5120.22") + large.count("18110.40") + large.count("39120.10") + large.count("18440.00") + large.count("4988.10") + large.count("68420"))
+
+
+class UnsubscribeFooterTests(unittest.TestCase):
+    def test_unsubscribe_link_appears_only_when_the_url_is_passed(self) -> None:
+        brief = _brief()
+        default = render_email(brief)
+        self.assertNotIn("{{{RESEND_UNSUBSCRIBE_URL}}}", default)
+        self.assertNotIn(">Unsubscribe<", default)
+
+        token = "{{{RESEND_UNSUBSCRIBE_URL}}}"
+        broadcast = render_email(brief, unsubscribe_url=token)
+        self.assertIn(token, broadcast)
+        self.assertIn(">Unsubscribe<", broadcast)
+        footer = broadcast.split("That's it for today.", 1)[1]
+        self.assertIn(f'href="{token}"', footer)
+        self.assertIn(">Unsubscribe<", footer)
+        self.assertIn('class="gp-src"', footer)
+        self.assertIn("gp-meta", footer)
+
+        hosted = render_email(brief, unsubscribe_url="https://unsubscribe.example/leave")
+        self.assertIn('href="https://unsubscribe.example/leave"', hosted)
+        self.assertNotIn(token, hosted)
+
+        budget = 85 * 1024
+        raw = len(broadcast.encode("utf-8"))
+        encoded = _qp_size(broadcast)
+        self.assertLess(raw, budget, f"broadcast HTML is {raw} bytes")
+        self.assertLess(encoded, budget, f"broadcast quoted-printable HTML is {encoded} bytes")
+        self.assertLess(raw, 102 * 1024)
 
 
 if __name__ == "__main__":

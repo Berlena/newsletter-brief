@@ -125,6 +125,7 @@ class DeliveryConfig:
     asset_base_url: str = DEFAULT_ASSET_BASE_URL
     provider: str = "smtp"
     from_email: str = ""
+    segment_id: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -813,6 +814,7 @@ def _delivery(value: Any, mailbox_user: str) -> DeliveryConfig:
         "asset_base_url",
         "provider",
         "from_email",
+        "segment_id",
     }
     if extra:
         raise ConfigError("unknown fields in delivery: " + ", ".join(sorted(extra)))
@@ -825,8 +827,10 @@ def _delivery(value: Any, mailbox_user: str) -> DeliveryConfig:
         if not isinstance(raw_provider, str):
             raise ConfigError("delivery.provider must be text")
         provider = raw_provider.strip().casefold()
-        if provider not in {"smtp", "resend"}:
-            raise ConfigError('delivery.provider must be "smtp" or "resend"')
+        if provider not in {"smtp", "resend", "resend_broadcast"}:
+            raise ConfigError(
+                'delivery.provider must be "smtp", "resend", or "resend_broadcast"'
+            )
     smtp_host = ""
     smtp_port = 587
     recipient = mailbox_user
@@ -843,11 +847,29 @@ def _delivery(value: Any, mailbox_user: str) -> DeliveryConfig:
             from_email = ""
         else:
             from_email = _address(raw_from, "delivery.from_email")
+    segment_id = ""
+    if "segment_id" in value:
+        raw_segment = value.get("segment_id")
+        if isinstance(raw_segment, str) and not raw_segment.strip():
+            segment_id = ""
+        else:
+            segment_id = _text(raw_segment, "delivery.segment_id", maximum=80)
+            if any(char.isspace() for char in segment_id):
+                raise ConfigError("delivery.segment_id must be a single id")
     if enabled and provider == "smtp" and not smtp_host:
         raise ConfigError("delivery.smtp_host is required when delivery is enabled")
     if enabled and provider == "resend" and not from_email:
         raise ConfigError('delivery.from_email is required when delivery.provider is "resend"')
-    if enabled and "@" not in recipient:
+    if enabled and provider == "resend_broadcast" and not from_email:
+        raise ConfigError(
+            'delivery.from_email is required when delivery.provider is "resend_broadcast"'
+        )
+    if enabled and provider == "resend_broadcast" and not segment_id:
+        raise ConfigError(
+            'delivery.segment_id is required when delivery.provider is "resend_broadcast"'
+        )
+    # Broadcasts go to the Resend segment. to/bcc are unused for that provider.
+    if enabled and provider != "resend_broadcast" and "@" not in recipient:
         raise ConfigError("delivery.to must be the address that receives the brief")
     hidden = value.get("bcc", [])
     if not isinstance(hidden, list):
@@ -875,6 +897,7 @@ def _delivery(value: Any, mailbox_user: str) -> DeliveryConfig:
         asset_base_url=asset_base_url,
         provider=provider,
         from_email=from_email,
+        segment_id=segment_id,
     )
 
 

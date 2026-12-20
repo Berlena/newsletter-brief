@@ -48,6 +48,7 @@ class ConfigTests(unittest.TestCase):
         self.assertEqual("", config.delivery.sender_name)
         self.assertEqual("smtp", config.delivery.provider)
         self.assertEqual("", config.delivery.from_email)
+        self.assertEqual("", config.delivery.segment_id)
         self.assertEqual(
             "https://berlena.github.io/newsletter-brief/assets/email",
             config.delivery.asset_base_url,
@@ -195,6 +196,61 @@ provider = "mailgun"
             load_config(self._write(text))
         smtp = load_config(self._write(text.replace('provider = "mailgun"', 'provider = "SMTP"')))
         self.assertEqual("smtp", smtp.delivery.provider)
+
+    def test_resend_broadcast_needs_from_email_and_segment_id(self) -> None:
+        base = """
+[mailbox]
+host = "imap.example"
+user = "you@example.com"
+[senders]
+allow = ["news.example"]
+[output]
+path = "brief.html"
+[delivery]
+enabled = true
+provider = "Resend_Broadcast"
+from_email = "brief@example.com"
+"""
+        with self.assertRaisesRegex(ConfigError, "segment_id"):
+            load_config(self._write(base))
+        with self.assertRaisesRegex(ConfigError, "from_email"):
+            load_config(
+                self._write(
+                    base.replace('from_email = "brief@example.com"\n', "")
+                    + 'segment_id = "00000000-0000-4000-8000-000000000000"\n'
+                )
+            )
+        loaded = load_config(
+            self._write(base + 'segment_id = "00000000-0000-4000-8000-000000000000"\n')
+        )
+        self.assertEqual("resend_broadcast", loaded.delivery.provider)
+        self.assertEqual("brief@example.com", loaded.delivery.from_email)
+        self.assertEqual("00000000-0000-4000-8000-000000000000", loaded.delivery.segment_id)
+        self.assertEqual("", loaded.delivery.smtp_host)
+        ignored = load_config(
+            self._write(
+                base
+                + 'segment_id = "00000000-0000-4000-8000-000000000000"\n'
+                + 'to = "you@example.com"\n'
+                + 'bcc = ["partner@example.com"]\n'
+            )
+        )
+        self.assertEqual("you@example.com", ignored.delivery.to)
+        self.assertEqual(("partner@example.com",), ignored.delivery.bcc)
+        disabled = load_config(
+            self._write(
+                base.replace("enabled = true", "enabled = false").replace(
+                    'from_email = "brief@example.com"\n', ""
+                )
+            )
+        )
+        self.assertFalse(disabled.delivery.enabled)
+        self.assertEqual("resend_broadcast", disabled.delivery.provider)
+        self.assertEqual("", disabled.delivery.segment_id)
+        with self.assertRaisesRegex(ConfigError, "segment_id"):
+            load_config(
+                self._write(base + 'segment_id = "00000000 0000 4000 8000 000000000000"\n')
+            )
 
     def test_output_path_is_relative_to_the_config_file(self) -> None:
         folder = Path(self._write("placeholder")).parent
