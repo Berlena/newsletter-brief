@@ -1,12 +1,12 @@
 # newsletter-brief
 
-I subscribe to way too many newsletters and never actually have time to read them all. Most mornings I would either skim two or three and ignore the rest, or let them pile up until I gave up and marked everything read.
+I subscribe to way too many newsletters and never have time to read them all. Most mornings I would either skim two or three and ignore the rest, or let them pile up until I gave up and marked everything read.
 
 I built this to fix that for myself, learn how an LLM pipeline behaves when you run it every day, and have fun tinkering with email design. This repo is the public version with a fictional demo inbox so you can test it without connecting your own email, along with notes on the choices I made and what broke along the way.
 
 [Live synthetic demo](https://berlena.github.io/newsletter-brief/) · [Configuration guide](docs/CONFIGURATION.md) · [Publication boundary](PUBLICATION_BOUNDARY.md) · MIT licensed
 
-![the gist web brief preview](docs/screenshot.png)
+<p align="center"><img src="docs/email-preview.png" alt="the gist email preview" width="460"></p>
 
 *(All publications, people, and links in the demo and screenshots are fictional.)*
 
@@ -17,7 +17,7 @@ I built this to fix that for myself, learn how an LLM pipeline behaves when you 
 - Fetches market and FX figures in Python so the model never guesses numbers.
 - Sends the email via SMTP by default, including Gmail, or through the Resend API if you want a custom sender domain.
 
-![the gist email preview](docs/email-preview.png)
+![the gist web brief preview](docs/screenshot.png)
 
 ## Why I set it up this way
 
