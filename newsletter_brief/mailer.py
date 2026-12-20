@@ -27,7 +27,13 @@ _MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct",
 SmtpFactory = Callable[[str, int], AbstractContextManager[smtplib.SMTP]]
 ResendOpener = Callable[..., Any]
 RESEND_URL = "https://api.resend.com/emails"
+RESEND_BROADCAST_URL = "https://api.resend.com/broadcasts"
+RESEND_UNSUBSCRIBE_URL = "{{{RESEND_UNSUBSCRIBE_URL}}}"
 _RESEND_TEXT = "Your brief is in the HTML part of this message."
+_BROADCAST_TEXT = (
+    "Your brief is in the HTML part of this message.\n"
+    f"Unsubscribe: {RESEND_UNSUBSCRIBE_URL}"
+)
 
 
 def _connect(host: str, port: int) -> smtplib.SMTP:
@@ -121,6 +127,53 @@ def send_brief_resend(
         payload["bcc"] = list(bcc)
     request = urllib.request.Request(
         RESEND_URL,
+        data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+        headers={
+            "Authorization": f"Bearer {api_key}",
+            "Content-Type": "application/json",
+            "User-Agent": "newsletter-brief",
+        },
+        method="POST",
+    )
+    try:
+        with _resend_open(opener, request) as response:
+            status = getattr(response, "status", 200)
+            if not isinstance(status, int) or status < 200 or status >= 300:
+                raise DeliveryError("sending the brief failed")
+    except DeliveryError:
+        raise
+    except Exception:
+        raise DeliveryError("sending the brief failed") from None
+
+
+def send_brief_broadcast(
+    *,
+    api_key: str,
+    from_email: str,
+    segment_id: str,
+    subject: str,
+    html: str,
+    sender_name: str = "",
+    name: str = "",
+    opener: ResendOpener | Any | None = None,
+) -> None:
+    if not str(api_key or "").strip():
+        raise DeliveryError("RESEND_API_KEY is required to send a broadcast")
+    cleaned_segment = str(segment_id or "").strip()
+    if not cleaned_segment:
+        raise DeliveryError("segment_id is required to send a broadcast")
+    edition_name = " ".join((name or subject).split()) or subject
+    payload: dict[str, object] = {
+        "segment_id": cleaned_segment,
+        "from": resend_from(sender_name, from_email),
+        "subject": subject,
+        "html": html,
+        "text": _BROADCAST_TEXT,
+        "name": edition_name,
+        "send": True,
+    }
+    request = urllib.request.Request(
+        RESEND_BROADCAST_URL,
         data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
         headers={
             "Authorization": f"Bearer {api_key}",

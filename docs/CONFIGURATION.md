@@ -113,7 +113,7 @@ export NEWSLETTER_BRIEF_MAILBOX_PASSWORD="the-app-password"
 export RESEND_API_KEY="your-resend-key"
 ```
 
-`RESEND_API_KEY` is only needed when `delivery.provider` is `"resend"`.
+`RESEND_API_KEY` is needed when `delivery.provider` is `"resend"` or `"resend_broadcast"`. Direct Resend sends can use a sending-only key. Broadcasts need a `full_access` key, because a sending-only key cannot create a broadcast.
 
 ## One Gmail label
 
@@ -334,6 +334,17 @@ sender_name = "the gist"
 to = "you@example.com"
 ```
 
+You can set `delivery.provider` to `"resend_broadcast"` to send one Resend Broadcast to a segment. Set `delivery.from_email` and `delivery.segment_id`. The segment id is not a secret; a placeholder looks like `00000000-0000-4000-8000-000000000000`. `to` and `bcc` are ignored, because Resend delivers the broadcast to every contact in that segment. The HTML and plain-text parts include Resend's unsubscribe placeholder, which Resend fills in for each contact. The local `output/brief.html` file, SMTP mail, and direct `"resend"` mail do not include that placeholder. Broadcasts need a `full_access` `RESEND_API_KEY` (or the keychain account `resend-api-key`). A sending-only key is refused. The code posts to `https://api.resend.com/broadcasts` with `"send": true`.
+
+```toml
+[delivery]
+enabled = true
+provider = "resend_broadcast"
+from_email = "brief@example.com"
+segment_id = "00000000-0000-4000-8000-000000000000"
+sender_name = "the gist"
+```
+
 The emailed HTML is kept under 85 KB. Icons and the animated mascots (`gist-mascot-blink.gif` and `gist-mascot-waving.gif`) load from `docs/assets/email/` on GitHub Pages, or from `delivery.asset_base_url` if you set that. The message carries no image attachments.
 
 The run records the local date after a successful send. If the job starts again the same day, it stops before reading mail or calling a model and prints `Already sent today`. `--force` runs anyway. `--no-send` writes the file and does not record the send.
@@ -357,7 +368,7 @@ There is a GitHub Actions template at `schedule/github-actions.example.yml`. It 
 - The newsletter text that passed the sender list and the size cap is sent to whichever model provider you configure, along with the topics you wrote in the config. If you want that text to stay on your machine, use a local model. If you want EU hosting, pick an EU provider and check its data and training terms yourself.
 - Requests for the figures you asked for go to the ECB, to Yahoo Finance for gold and the indexes, and to CoinGecko. Those requests do not include newsletter text.
 - If you turn on Model Mania, one request goes to the public model catalog, and, if you ask for it, one request goes to the public open-weight list. Those requests do not include newsletter text.
-- If you turn on email delivery, the finished page goes through SMTP or through Resend, depending on `delivery.provider`, to the address you set.
+- If you turn on email delivery, the finished page goes through SMTP, through Resend to `delivery.to`, or through a Resend Broadcast to `delivery.segment_id`, depending on `delivery.provider`.
 - If you turn on the GitHub Actions template, the same text also passes through GitHub's runners. It does not run unless you copy it and enable it.
 
 For OpenAI only, the request also asks that provider not to store the response. Other providers do not get that flag, because it is not theirs. What they store is in their own terms.

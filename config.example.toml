@@ -182,6 +182,13 @@ to = "you@example.com"
 # provider = "resend"
 # from_email = "brief@example.com"
 # sender_name = "📌 the gist"
+# Optional Resend Broadcast to a segment. to and bcc are not used; Resend
+# delivers to every contact in the segment. segment_id is not a secret.
+# Broadcasts need a full_access RESEND_API_KEY. A sending-only key is refused.
+# provider = "resend_broadcast"
+# from_email = "brief@example.com"
+# segment_id = "00000000-0000-4000-8000-000000000000"
+# sender_name = "📌 the gist"
 # HTTPS folder of the email PNG icons and animated mascot GIFs. GitHub Pages
 # serves the files in docs/assets/email/. The message itself carries no image
 # attachments.

@@ -22,7 +22,13 @@ from newsletter_brief.inbox import (
     trim_to_budget,
 )
 from newsletter_brief.luma import events_from_email, events_from_text
-from newsletter_brief.mailer import send_brief, send_brief_resend, subject_line
+from newsletter_brief.mailer import (
+    RESEND_UNSUBSCRIBE_URL,
+    send_brief,
+    send_brief_broadcast,
+    send_brief_resend,
+    subject_line,
+)
 from newsletter_brief.model_mania import bind_notes, fetch_model_releases
 from newsletter_brief.models import Brief, LumaEvent, NewsletterFeed, NewsletterItem, Story
 from newsletter_brief.pulse import fetch_pulse
@@ -35,6 +41,7 @@ from newsletter_brief.secrets import (
     MAILBOX_ENV,
     RESEND_ACCOUNT,
     RESEND_ENV,
+    read_secret,
     redact,
     require_secret,
 )
@@ -426,13 +433,29 @@ def _run(
     sent = False
     if send and config.delivery.enabled:
         subject = subject_line(brief, title=config.title)
+        broadcast = config.delivery.provider == "resend_broadcast"
         html_email = render_email(
             brief,
             subtitle=config.subtitle,
             asset_base_url=config.delivery.asset_base_url,
+            unsubscribe_url=RESEND_UNSUBSCRIBE_URL if broadcast else None,
         )
         sender_name = config.delivery.sender_name or config.title
-        if config.delivery.provider == "resend":
+        if broadcast:
+            api_key = read_secret(RESEND_ENV, RESEND_ACCOUNT, runner=keychain_runner) or ""
+            if api_key:
+                secrets.append(api_key)
+            send_brief_broadcast(
+                api_key=api_key,
+                from_email=config.delivery.from_email,
+                segment_id=config.delivery.segment_id,
+                sender_name=sender_name,
+                subject=subject,
+                html=html_email,
+                name=f"the gist · {brief.edition_date.isoformat()}",
+                opener=resend_opener,
+            )
+        elif config.delivery.provider == "resend":
             api_key = require_secret(RESEND_ENV, RESEND_ACCOUNT, runner=keychain_runner)
             secrets.append(api_key)
             send_brief_resend(

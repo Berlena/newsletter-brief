@@ -15,7 +15,7 @@ I built this to fix that for myself, learn how an LLM pipeline behaves when you 
 - Reads newsletters from your inbox over read-only IMAP (nothing gets marked read or moved) or from RSS feeds.
 - Summarizes them into a single morning page and a compact email (`the gist`) using any OpenAI-compatible model endpoint.
 - Fetches market and FX figures in Python so the model never guesses numbers.
-- Sends the email via SMTP by default, including Gmail, or through the Resend API if you want a custom sender domain.
+- Sends the email via SMTP by default, including Gmail, through the Resend API if you want a custom sender domain, or as a Resend Broadcast to a segment.
 
 ## Why I set it up this way
 
@@ -65,8 +65,8 @@ Requires Python 3.12+.
    ```bash
    cp config.example.toml config.toml
    ```
-3. Edit `config.toml` with your IMAP folder or Gmail labels, optional RSS feeds, and delivery settings (SMTP or Resend).
-4. Set your secrets as environment variables (`LLM_API_KEY`, `NEWSLETTER_BRIEF_MAILBOX_PASSWORD`, and `RESEND_API_KEY` if using Resend) or save them in your macOS Keychain under the service name `newsletter-brief`.
+3. Edit `config.toml` with your IMAP folder or Gmail labels, optional RSS feeds, and delivery settings (SMTP, Resend, or a Resend Broadcast).
+4. Set your secrets as environment variables (`LLM_API_KEY`, `NEWSLETTER_BRIEF_MAILBOX_PASSWORD`, and `RESEND_API_KEY` if using Resend) or save them in your macOS Keychain under the service name `newsletter-brief`. Broadcasts need a `full_access` Resend key.
 5. Run it:
    ```bash
    python -m newsletter_brief run --config config.toml

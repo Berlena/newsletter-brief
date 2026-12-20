@@ -1291,7 +1291,16 @@ def _worth(sections: tuple[Section, ...], lead: Story) -> str:
     )
 
 
-def _footer(brief: Brief, wave_src: str) -> str:
+def _footer(brief: Brief, wave_src: str, unsubscribe_url: str | None = None) -> str:
+    meta = _p(
+        escape(f"{_WORDMARK} · {_date_label(brief.edition_date)}"),
+        "gp-meta",
+    )
+    if unsubscribe_url:
+        meta += _p(
+            f'<a class="gp-src" href="{escape(unsubscribe_url, quote=True)}">Unsubscribe</a>',
+            "gp-meta",
+        )
     row = _table(
         _CANVAS,
         _tr(
@@ -1305,11 +1314,7 @@ def _footer(brief: Brief, wave_src: str) -> str:
             )
             + _td(
                 _CANVAS,
-                _p("That's it for today.", "gp-foot")
-                + _p(
-                    escape(f"{_WORDMARK} · {_date_label(brief.edition_date)}"),
-                    "gp-meta",
-                ),
+                _p("That's it for today.", "gp-foot") + meta,
                 valign="middle",
                 css="gp-mid",
             ),
@@ -1342,6 +1347,7 @@ def render_email(
     blink_src: str = "",
     wave_src: str = "",
     asset_base_url: str = DEFAULT_ASSET_BASE_URL,
+    unsubscribe_url: str | None = None,
 ) -> str:
     """Single-column Direction B brief. Inline colors carry the light design."""
 
@@ -1381,7 +1387,7 @@ def render_email(
         if index:
             blocks.append(_spacer(18))
         blocks.append(block)
-    blocks.append(_footer(brief, wave))
+    blocks.append(_footer(brief, wave, unsubscribe_url))
     preheader = escape(takeaways[0][0]) if takeaways else escape(brief.lead_story.title)
     page = _table(_CANVAS, "".join(blocks), css="gp-page", width="100%")
     html = (
