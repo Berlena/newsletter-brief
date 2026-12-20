@@ -17,8 +17,6 @@ I built this to fix that for myself, learn how an LLM pipeline behaves when you 
 - Fetches market and FX figures in Python so the model never guesses numbers.
 - Sends the email via SMTP by default, including Gmail, or through the Resend API if you want a custom sender domain.
 
-![the gist web brief preview](docs/screenshot.png)
-
 ## Why I set it up this way
 
 - **Resend and Gmail SMTP:** SMTP is the default so you can try this with just an app password and no extra accounts. Emailing yourself from your own Gmail address makes Gmail and Apple Mail show the sender as "me", and sending to friends gets awkward. Optional Resend delivery lets it send from a custom domain with a proper display name. The code posts to Resend's public API. I still check their docs for region and account settings.
