@@ -55,6 +55,8 @@ ALLOWED_PUBLIC_HOSTS = {
     "www.lu.ma",
     "luma.com",
     "www.luma.com",
+    # RFC 2606 documentation placeholder used in config examples.
+    "example.com",
 }
 _EXAMPLE_EMAIL_DOMAINS = {"example", "example.com", "example.org", "example.net"}
 

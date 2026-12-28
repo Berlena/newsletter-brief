@@ -186,6 +186,7 @@ class AppConfig:
     model_mania: ModelManiaConfig = ModelManiaConfig()
     audience: str = "curated for friends"
     subtitle: str = DEFAULT_SUBTITLE
+    feedback_url: str = ""
     luma: LumaConfig = LumaConfig()
     pulse: PulseConfig = PulseConfig()
 
@@ -286,7 +287,9 @@ def load_config(path: Path) -> AppConfig:
         raise ConfigError("config must be a table")
     _reject_forbidden(raw, "config")
 
-    unknown = sorted(set(raw) - _KNOWN_SECTIONS - {"title", "audience", "subtitle"})
+    unknown = sorted(
+        set(raw) - _KNOWN_SECTIONS - {"title", "audience", "subtitle", "feedback_url"}
+    )
     if unknown:
         raise ConfigError("unknown config fields: " + ", ".join(unknown))
 
@@ -297,6 +300,7 @@ def load_config(path: Path) -> AppConfig:
         maximum=80,
     )
     subtitle = _subtitle(raw.get("subtitle", DEFAULT_SUBTITLE))
+    feedback_url = _feedback_url(raw.get("feedback_url", ""))
     mailbox_raw = raw.get("mailbox")
     if not isinstance(mailbox_raw, dict):
         raise ConfigError("mailbox must be a table")
@@ -430,6 +434,7 @@ def load_config(path: Path) -> AppConfig:
         model_mania=model_mania,
         audience=audience,
         subtitle=subtitle,
+        feedback_url=feedback_url,
         luma=_luma(raw.get("luma")),
         pulse=_pulse(raw.get("pulse")),
     )
@@ -911,6 +916,32 @@ def _asset_base_url(value: Any) -> str:
     if _blocked_host(parsed.hostname):
         raise ConfigError("delivery.asset_base_url must be a public https URL")
     return url
+
+
+def _feedback_url(value: Any) -> str:
+    """Optional reader-feedback base URL. Empty means omit the email footer row."""
+
+    if value is None:
+        return ""
+    if not isinstance(value, str):
+        raise ConfigError("feedback_url must be text")
+    cleaned = value.strip()
+    if not cleaned:
+        return ""
+    if len(cleaned) > 300:
+        raise ConfigError("feedback_url must be at most 300 characters")
+    if _SECRET_VALUE.search(cleaned):
+        raise ConfigError(
+            "feedback_url looks like a secret. Put secrets in the environment or the keychain."
+        )
+    parsed = urlsplit(cleaned)
+    if parsed.scheme != "https" or not parsed.hostname:
+        raise ConfigError("feedback_url must be an https URL")
+    if parsed.username or parsed.password:
+        raise ConfigError("feedback_url must not contain credentials")
+    if _blocked_host(parsed.hostname):
+        raise ConfigError("feedback_url must be a public https URL")
+    return cleaned
 
 
 def _flag(value: Any, path: str) -> bool:

@@ -4,6 +4,7 @@ LICENSE
 PUBLICATION_BOUNDARY.md
 PUBLIC_MANIFEST.txt
 README.md
+assets/social-preview.png
 config.example.toml
 demo/newsletters.json
 demo/prepared_response.json
