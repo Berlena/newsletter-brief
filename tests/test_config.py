@@ -33,7 +33,7 @@ class ConfigTests(unittest.TestCase):
         self.assertFalse(config.model_mania.enabled)
         self.assertEqual(60, config.model_mania.window_hours)
         self.assertEqual("curated for friends", config.audience)
-        self.assertEqual("the newsletter of the too many newsletters", config.subtitle)
+        self.assertEqual("the newsletter for all your newsletters", config.subtitle)
         self.assertEqual((), config.delivery.bcc)
         self.assertTrue(config.luma.enabled)
         self.assertTrue(config.luma.berlin_only)
@@ -67,7 +67,7 @@ path = "brief.html"
 show = []
 """
         self.assertEqual(
-            "the newsletter of the too many newsletters",
+            "the newsletter for all your newsletters",
             load_config(self._write(base)).subtitle,
         )
         cleared = load_config(self._write('subtitle = ""\n' + base))

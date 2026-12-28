@@ -14,7 +14,7 @@ from html import escape
 from newsletter_brief.models import Figure, Story
 
 # Under the wordmark. An empty config value leaves the element out.
-DEFAULT_SUBTITLE = "the newsletter of the too many newsletters"
+DEFAULT_SUBTITLE = "the newsletter for all your newsletters"
 
 # Light palette. Headings use the same navy as body text. Slate is for links
 # and the short labels. Sage is the number chip. Pills use the header blue.

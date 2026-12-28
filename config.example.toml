@@ -14,7 +14,7 @@ title = "Your Morning Brief"
 audience = "curated for friends"
 # Shown under the wordmark on the page and in the email.
 # Set this to "" to leave that line out.
-subtitle = "the newsletter of the too many newsletters"
+subtitle = "the newsletter for all your newsletters"
 
 [llm]
 # Optional. LLM_BASE_URL and LLM_MODEL override these.

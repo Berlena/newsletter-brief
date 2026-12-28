@@ -75,7 +75,7 @@ class RendererTests(unittest.TestCase):
         self.assertIn("<nav", rendered)
         self.assertIn("<footer>", rendered)
         self.assertIn("Synthetic demo", rendered)
-        self.assertIn("the newsletter of the too many newsletters", rendered)
+        self.assertIn("the newsletter for all your newsletters", rendered)
         self.assertIn('class="tagline"', rendered)
         self.assertNotIn("Only what matters", rendered)
         self.assertNotIn("Nothing you have to skim past", rendered)
@@ -158,7 +158,7 @@ class RendererTests(unittest.TestCase):
         self.assertIn(f'class="tagline">{custom}</p>', page)
         self.assertIn('class="tagline muted"', email)
         self.assertIn(custom, email)
-        self.assertNotIn("the newsletter of the too many newsletters", page)
+        self.assertNotIn("the newsletter for all your newsletters", page)
         self.assertNotIn("Only what matters", page)
         self.assertNotIn("Only what matters", email)
         blank_page = render_html(self.brief, subtitle="")
@@ -166,7 +166,7 @@ class RendererTests(unittest.TestCase):
         self.assertNotIn('class="tagline"', blank_page)
         self.assertNotIn("class=\"tagline", blank_email)
         self.assertNotIn(custom, blank_page)
-        self.assertNotIn("the newsletter of the too many newsletters", blank_email)
+        self.assertNotIn("the newsletter for all your newsletters", blank_email)
 
 
 if __name__ == "__main__":

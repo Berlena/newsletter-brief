@@ -118,7 +118,7 @@ class RunTests(unittest.TestCase):
         self.assertNotIn("Source check", html)
         self.assertNotIn("Only what matters", html)
         self.assertNotIn("Fetched on their own.", html)
-        self.assertIn("the newsletter of the too many newsletters", html)
+        self.assertIn("the newsletter for all your newsletters", html)
         self.assertIn("https://harbor-daily.example/library-vote", html)
         self.assertIn("https://quiet-shelf.example/three-novels", html)
         self.assertIn(MODEL_NUMBER, html)
