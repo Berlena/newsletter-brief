@@ -34,6 +34,7 @@ class ConfigTests(unittest.TestCase):
         self.assertEqual(60, config.model_mania.window_hours)
         self.assertEqual("curated for friends", config.audience)
         self.assertEqual("the newsletter for all your newsletters", config.subtitle)
+        self.assertEqual("", config.feedback_url)
         self.assertEqual((), config.delivery.bcc)
         self.assertTrue(config.luma.enabled)
         self.assertTrue(config.luma.berlin_only)
@@ -76,6 +77,34 @@ show = []
         self.assertEqual("desk copy", custom.subtitle)
         padded = load_config(self._write('subtitle = "   "\n' + base))
         self.assertEqual("", padded.subtitle)
+
+    def test_feedback_url_defaults_empty_and_accepts_https(self) -> None:
+        base = """
+[mailbox]
+host = "imap.example"
+user = "you@example.com"
+[senders]
+allow = ["news.example"]
+[output]
+path = "brief.html"
+[figures]
+show = []
+"""
+        self.assertEqual("", load_config(self._write(base)).feedback_url)
+        blank = load_config(self._write('feedback_url = ""\n' + base))
+        self.assertEqual("", blank.feedback_url)
+        padded = load_config(self._write('feedback_url = "   "\n' + base))
+        self.assertEqual("", padded.feedback_url)
+        set_url = load_config(
+            self._write('feedback_url = "https://feedback.example/gist"\n' + base)
+        )
+        self.assertEqual("https://feedback.example/gist", set_url.feedback_url)
+        with self.assertRaisesRegex(ConfigError, "https"):
+            load_config(self._write('feedback_url = "http://feedback.example/gist"\n' + base))
+        # Assemble at runtime so the public-payload audit does not scan a credential URL.
+        credentialed = "https://" + "reader:secret@" + "feedback.example/gist"
+        with self.assertRaisesRegex(ConfigError, "credentials"):
+            load_config(self._write(f'feedback_url = "{credentialed}"\n' + base))
 
     def test_hours_default_when_omitted(self) -> None:
         text = """

@@ -704,5 +704,66 @@ class UnsubscribeFooterTests(unittest.TestCase):
         self.assertLess(raw, 102 * 1024)
 
 
+class FeedbackFooterTests(unittest.TestCase):
+    def test_feedback_row_is_omitted_when_the_url_is_empty(self) -> None:
+        brief = _brief()
+        for html in (
+            render_email(brief),
+            render_email(brief, feedback_url=""),
+            render_email(brief, feedback_url="   "),
+        ):
+            self.assertNotIn("How was today's brief?", html)
+            self.assertNotIn("vote=useful", html)
+            self.assertNotIn(">Useful<", html)
+            self.assertNotIn(">Too long<", html)
+            self.assertNotIn(">Missed something<", html)
+
+    def test_feedback_row_renders_encoded_edition_and_vote_links(self) -> None:
+        from newsletter_brief.email_html import feedback_vote_url
+
+        brief = _brief()
+        base = "https://feedback.example/gist"
+        html = render_email(brief, feedback_url=base)
+        self.assertIn("How was today's brief?", html)
+        self.assertIn(">Useful<", html)
+        self.assertIn(">Too long<", html)
+        self.assertIn(">Missed something<", html)
+        edition = brief.edition_date.isoformat()
+        self.assertEqual("2026-11-18", edition)
+        for vote, label in (
+            ("useful", "Useful"),
+            ("too-long", "Too long"),
+            ("missed", "Missed something"),
+        ):
+            href = feedback_vote_url(base, edition=brief.edition_date, vote=vote)
+            # Attribute escaping turns & into &amp; in the HTML source.
+            self.assertIn(f'href="{href.replace("&", "&amp;")}"', html)
+            self.assertIn(f"edition={edition}", href)
+            self.assertIn(f"vote={vote}", href)
+            self.assertIn(label, html)
+        # Keep the row above the closing footer note.
+        self.assertLess(
+            html.index("How was today's brief?"),
+            html.index("That's it for today."),
+        )
+        # Existing query strings stay intact; vote params are appended.
+        with_query = render_email(
+            brief, feedback_url="https://feedback.example/gist?source=email"
+        )
+        self.assertIn(
+            'href="https://feedback.example/gist?source=email&amp;edition=2026-11-18&amp;vote=useful"',
+            with_query,
+        )
+        # Stay tiny under Gmail's clipping limit.
+        budget = 85 * 1024
+        raw = len(html.encode("utf-8"))
+        encoded = _qp_size(html)
+        self.assertLess(raw, budget, f"feedback HTML is {raw} bytes")
+        self.assertLess(encoded, budget, f"feedback quoted-printable HTML is {encoded} bytes")
+        self.assertLess(raw, 102 * 1024)
+        large = render_email(_large_brief(), feedback_url=base)
+        self.assertLess(len(large.encode("utf-8")), 102 * 1024)
+
+
 if __name__ == "__main__":
     unittest.main()

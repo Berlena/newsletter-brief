@@ -439,6 +439,7 @@ def _run(
             subtitle=config.subtitle,
             asset_base_url=config.delivery.asset_base_url,
             unsubscribe_url=RESEND_UNSUBSCRIBE_URL if broadcast else None,
+            feedback_url=config.feedback_url,
         )
         sender_name = config.delivery.sender_name or config.title
         if broadcast:

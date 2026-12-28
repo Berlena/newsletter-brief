@@ -12,6 +12,7 @@ import re
 from datetime import date
 from html import escape
 from pathlib import Path
+from urllib.parse import urlencode
 
 from newsletter_brief.config import DEFAULT_ASSET_BASE_URL
 from newsletter_brief.figures import quote_kind
@@ -1291,6 +1292,62 @@ def _worth(sections: tuple[Section, ...], lead: Story) -> str:
     )
 
 
+_FEEDBACK_VOTES = (
+    ("useful", "Useful"),
+    ("too-long", "Too long"),
+    ("missed", "Missed something"),
+)
+# Compact Horizon accents for the optional feedback row only.
+_FEED_INK = "#25324b"
+_FEED_MUTED = "#34466c"
+_FEED_LINE = "#dde4d9"
+
+
+def feedback_vote_url(base: str, *, edition: date, vote: str) -> str:
+    """Build `{feedback_url}?edition=YYYY-MM-DD&vote=…` with encoded query values."""
+
+    query = urlencode({"edition": edition.isoformat(), "vote": vote})
+    joiner = "&" if "?" in base else "?"
+    return f"{base}{joiner}{query}"
+
+
+def _feedback_row(brief: Brief, feedback_url: str) -> str:
+    """Subtle one-line reader feedback. Omitted when the URL is empty."""
+
+    base = " ".join(feedback_url.split())
+    if not base:
+        return ""
+    links = []
+    for vote, label in _FEEDBACK_VOTES:
+        href = feedback_vote_url(base, edition=brief.edition_date, vote=vote)
+        links.append(
+            f'<a href="{escape(href, quote=True)}" '
+            f'style="color:{_FEED_MUTED};text-decoration:underline;'
+            f'text-underline-offset:2px;">{escape(label)}</a>'
+        )
+    sep = f' <span style="color:{_FEED_LINE};">·</span> '
+    prompt = (
+        f'<span style="color:{_FEED_INK};">{escape("How was today\'s brief?", quote=False)}</span>'
+        f"&nbsp;&nbsp;{sep.join(links)}"
+    )
+    line = (
+        f'<p class="gp-p gp-font" style="margin:0;padding:0;font-size:12.5px;'
+        f'line-height:1.5;color:{_FEED_INK};">{prompt}</p>'
+    )
+    block = _gap(22) + line + _gap(4)
+    column = _table(
+        _CANVAS,
+        _tr(_CANVAS, _td(_CANVAS, block, align="left", css="gp-font")),
+        width="100%",
+        extra="max-width:560px;",
+    )
+    return _tr(
+        _CANVAS,
+        _td(_CANVAS, column, align="center", css="gp-edge"),
+        css="gp-page",
+    )
+
+
 def _footer(brief: Brief, wave_src: str, unsubscribe_url: str | None = None) -> str:
     meta = _p(
         escape(f"{_WORDMARK} · {_date_label(brief.edition_date)}"),
@@ -1348,6 +1405,7 @@ def render_email(
     wave_src: str = "",
     asset_base_url: str = DEFAULT_ASSET_BASE_URL,
     unsubscribe_url: str | None = None,
+    feedback_url: str = "",
 ) -> str:
     """Single-column Direction B brief. Inline colors carry the light design."""
 
@@ -1387,6 +1445,9 @@ def render_email(
         if index:
             blocks.append(_spacer(18))
         blocks.append(block)
+    feedback = _feedback_row(brief, feedback_url)
+    if feedback:
+        blocks.append(feedback)
     blocks.append(_footer(brief, wave, unsubscribe_url))
     preheader = escape(takeaways[0][0]) if takeaways else escape(brief.lead_story.title)
     page = _table(_CANVAS, "".join(blocks), css="gp-page", width="100%")

@@ -15,6 +15,10 @@ audience = "curated for friends"
 # Shown under the wordmark on the page and in the email.
 # Set this to "" to leave that line out.
 subtitle = "the newsletter for all your newsletters"
+# Optional. When set, the HTML email adds a compact feedback row above the
+# footer with Useful / Too long / Missed something links. Leave unset or ""
+# to omit that row.
+# feedback_url = "https://example.com/gist/feedback"
 
 [llm]
 # Optional. LLM_BASE_URL and LLM_MODEL override these.
