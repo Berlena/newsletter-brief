@@ -364,35 +364,67 @@ def _takeaway_short(brief: Brief, headline: str, story: Story) -> str:
 def _takeaways(brief: Brief) -> list[tuple[str, str, Story]]:
     """Bind each 30-second headline to the story it describes.
 
-    Facts and stories are separate lists. Pairing them by index shifts every
-    summary and source when the model writes the facts in a different order
-    from the lead and section cards.
+    Facts and stories are separate lists. Prefer the fact's item_id, then a
+    content match. Never pair by list index: that shifts every summary and
+    source when the model writes facts in a different order from the cards.
+    A headline that cannot be bound cleanly is dropped rather than mismatched.
     """
+
+    from newsletter_brief.consistency import headline_matches_story
 
     sources = _distinct_stories(brief)
     if not sources:
         return []
     lines = [" ".join(line.split()) for line in brief.top_lines if line.strip()]
+    fact_ids = list(brief.fact_item_ids)
+    if len(fact_ids) < len(lines):
+        fact_ids = fact_ids + [""] * (len(lines) - len(fact_ids))
+    else:
+        fact_ids = fact_ids[: len(lines)]
     items: list[tuple[str, str, Story]] = []
     unused = list(sources)
+    by_id = {story.item_id: story for story in sources if story.item_id}
+
+    def _accept(headline: str, story: Story) -> bool:
+        if story not in unused:
+            return False
+        if not headline_matches_story(headline, story):
+            return False
+        return True
+
     if lines:
-        matched = [_match_story(headline, sources) for headline in lines]
-        if any(story is not None for story in matched):
-            for headline in lines:
+        for headline, item_id in zip(lines, fact_ids):
+            story: Story | None = None
+            if item_id and item_id in by_id:
+                candidate = by_id[item_id]
+                if _accept(headline, candidate):
+                    story = candidate
+            if story is None:
                 story = _match_story(headline, unused)
-                if story is None:
-                    continue
-                unused.remove(story)
-                items.append((headline, _takeaway_short(brief, headline, story), story))
-            return items
-        for index, story in enumerate(sources):
-            if index >= len(lines):
-                break
-            headline = lines[index]
+                if story is not None and not headline_matches_story(headline, story):
+                    story = None
+            if story is None:
+                continue
+            unused.remove(story)
             items.append((headline, _takeaway_short(brief, headline, story), story))
-        return items
+        if items:
+            return items
+        # Facts could not be bound safely. Fall back to each card's own title
+        # rather than pairing by index (which mixes summaries and sources).
+        # Keep the same count budget as the facts list so a large brief does
+        # not grow a 30-second block for every section card.
+        budget = len(lines)
+    else:
+        budget = len(sources)
     for story in sources:
-        if _norm_url(story.source_url) == _norm_url(brief.lead_story.source_url) and story.source_url:
+        if len(items) >= budget:
+            break
+        is_lead = bool(story.source_url) and _norm_url(story.source_url) == _norm_url(
+            brief.lead_story.source_url
+        )
+        # Skip the lead when other cards exist; keep it when it is the only card
+        # so a one-story brief still has a 30-second line.
+        if is_lead and len(sources) > 1:
             continue
         items.append((story.title, _takeaway_short(brief, story.title, story), story))
     return items

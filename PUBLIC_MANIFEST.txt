@@ -50,6 +50,7 @@ newsletter_brief/assets/icon-vc.png
 newsletter_brief/assets/model-mania.png
 newsletter_brief/cli.py
 newsletter_brief/config.py
+newsletter_brief/consistency.py
 newsletter_brief/context_lookup.py
 newsletter_brief/feeds.py
 newsletter_brief/figures.py
@@ -94,6 +95,7 @@ tests/test_feeds.py
 tests/test_prefilter.py
 tests/test_state.py
 tests/test_config.py
+tests/test_consistency.py
 tests/test_figures.py
 tests/test_inbox.py
 tests/test_inputs.py

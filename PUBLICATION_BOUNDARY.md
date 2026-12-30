@@ -59,6 +59,11 @@ mail when you start it and does not commit that mail.
 - Every link the model returns must match a link in the inputs, including
   the why-this-matters text and each event. CI feeds in a response with one
   invented link and fails if it renders.
+- Live editions bind each story and each 30-second fact to an input item id.
+  A pre-send consistency check drops cards whose headline, summary, and link
+  do not belong to the same source item. If more than 40% of cards would be
+  dropped, the check keeps the cards and logs a loud warning instead of
+  shipping a near-empty brief.
 - Figures are attached after the model returns. The schema the model fills
   has no figures field. A failed fetch is the word "unavailable".
 - Passwords and API keys are rejected if they are placed in the config file.

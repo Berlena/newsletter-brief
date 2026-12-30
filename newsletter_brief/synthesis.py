@@ -12,6 +12,7 @@ from urllib.parse import urlsplit
 
 import logging
 
+from newsletter_brief.consistency import enforce_consistency
 from newsletter_brief.inputs import feed_as_dict
 from newsletter_brief.model_mania import (
     LEADERBOARD_URLS,
@@ -63,11 +64,15 @@ Every source_url, including each event, must be copied from an item source_url.
 Each item source_url is a short id such as u1. Copy that id exactly. A verbatim
 input URL is also accepted. Do not rewrite, shorten, or invent a link.
 facts are the short lines a reader can remember. Write at most fact_count of them.
+Each fact is an object with text and item_id. Copy item_id from the input item that fact is about.
 Scale that list to the items. When the input is one story or one source, write at most 2 facts.
 Do not pad the list by restating that same story in several lines.
 There is one lead story. Each section is a group of story cards, at most max_cards_per_section.
 Do not repeat the lead story inside a section. If a story is the lead, leave that same source out of every section.
 If a section would then have no stories, omit the section. When the lead is the only story, sections may be an empty array.
+Every story must include item_id: copy the input item id this card was built from.
+All fields on that card (title, summary, why_it_matters, key_fact, source_label, source_url)
+must come from that same input item. Never mix a headline from one item with a summary or link from another.
 Each story includes reactions: one short line on how that source responded, or an empty string.
 If an item names a section, use that section name. Do not invent a section.
 When the items include several section names, write one section for each name that has a grounded card.
@@ -238,10 +243,16 @@ def assemble_edition(brief: Brief, *, fact_count: int = 5) -> Brief:
     shaped = replace(brief, sections=tuple(sections))
     distinct = distinct_story_count(shaped)
     opening = brief.opening_note if distinct >= 2 else ""
+    capped = _cap_lines(brief.top_lines, start_here_cap(distinct, fact_count))
+    # Keep fact_item_ids aligned with the capped top_lines prefix.
+    fact_ids = brief.fact_item_ids[: len(capped)]
+    if len(fact_ids) < len(capped):
+        fact_ids = fact_ids + tuple("" for _ in range(len(capped) - len(fact_ids)))
     return replace(
         shaped,
         opening_note=opening,
-        top_lines=_cap_lines(brief.top_lines, start_here_cap(distinct, fact_count)),
+        top_lines=capped,
+        fact_item_ids=fact_ids,
     )
 
 
@@ -1123,7 +1134,10 @@ def live_edition_synthesis(
     brief = repair_brief_urls(brief, allowed, drop_unknown=True, index=index)
     brief = soften_optional(brief, allowed)
     ensure_grounded(brief, feed, extra_urls=extra)
-    return assemble_edition(brief, fact_count=fact_count)
+    brief = assemble_edition(brief, fact_count=fact_count)
+    # Bind each card to one input item and drop cross-story field mixes
+    # before the HTML or email is rendered.
+    return enforce_consistency(brief, feed)
 
 
 _DISTILL_SCHEMA: dict[str, Any] = {

@@ -214,9 +214,12 @@ class ManySectionTests(unittest.TestCase):
         self.assertNotIn("The links above are the ones that were in the inputs.", html)
         self.assertNotIn("Today's through-line", html)
         self.assertNotIn("One quiet line.", html)
-        self.assertIn("First fact", html)
+        # Unbound placeholder facts must not be index-paired onto the lead.
+        # The 30-second line uses the card's own title instead.
+        self.assertNotIn("First fact", html)
         self.assertNotIn("Second fact", html)
         self.assertNotIn("Third fact", html)
+        self.assertIn("A lead sentence for the long list", html)
 
 
 class MascotGifTests(unittest.TestCase):
@@ -314,7 +317,11 @@ class QuietDayEmailTests(unittest.TestCase):
         self.assertNotIn("Today's through-line", email)
         self.assertNotIn(">City<", email)
         self.assertNotIn(">Read Longer<", email)
-        self.assertEqual(1, email.count("One letter fills the morning"))
+        # Unbound facts fall back to the card title, so the title may appear in
+        # the preheader, the 30-second line, and the big story — not in dropped
+        # section cards.
+        self.assertLessEqual(email.count("One letter fills the morning"), 3)
+        self.assertGreaterEqual(email.count("One letter fills the morning"), 1)
         self.assertLessEqual(email.count("library budget"), 2)
 
 
