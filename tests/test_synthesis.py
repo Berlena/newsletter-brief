@@ -183,6 +183,7 @@ def _edition_payload() -> dict[str, object]:
         "reactions": "",
         "context": "",
         "context_source": "",
+        "item_id": "m1",
     }
     return {
         "title": "Your Morning Brief",
@@ -191,7 +192,7 @@ def _edition_payload() -> dict[str, object]:
         "read_time_minutes": 3,
         "opening_note": "One letter, about the library.",
         "why_this_matters": "The vote is the only item, and it matches city services.",
-        "facts": ["Library budget vote is on Thursday"],
+        "facts": [{"text": "Library budget vote is on Thursday", "item_id": "m1"}],
         "lead_story": story,
         "sections": [{"name": "City", "stories": [story]}],
         "events": [
@@ -294,10 +295,12 @@ class EditionGroundingTests(unittest.TestCase):
         self.assertIn("Do not repeat the lead story inside a section", EDITION_INSTRUCTIONS)
         self.assertIn("plain words", lead["why_it_matters"]["description"])
         self.assertIn("why it matters", lead["why_it_matters"]["description"])
-        self.assertEqual(
-            lead["title"]["description"],
-            EDITION_JSON_SCHEMA["properties"]["facts"]["items"]["description"],
-        )
+        fact_text = EDITION_JSON_SCHEMA["properties"]["facts"]["items"]["properties"]["text"]
+        self.assertEqual(lead["title"]["description"], fact_text["description"])
+        self.assertIn("item_id", EDITION_JSON_SCHEMA["properties"]["facts"]["items"]["properties"])
+        self.assertIn("item_id", lead)
+        self.assertIn("Copy item_id from the input item", EDITION_INSTRUCTIONS)
+        self.assertIn("Never mix a headline", EDITION_INSTRUCTIONS)
 
 
 class RetryAndCostTests(unittest.TestCase):

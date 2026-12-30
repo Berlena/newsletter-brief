@@ -100,6 +100,7 @@ def _story_fields(
     reactions: str = "",
     context: str = "",
     context_source: str = "",
+    item_id: str = "",
     allow_empty_url: bool = False,
 ) -> Story:
     return Story(
@@ -116,6 +117,7 @@ def _story_fields(
         reactions=reactions,
         context=context,
         context_source=context_source,
+        item_id=item_id,
     )
 
 
@@ -178,19 +180,47 @@ def _context_pair(
     return context, source
 
 
+def _edition_item_id(value: Any, path: str, *, lenient: bool = False) -> str:
+    if not isinstance(value, str):
+        if lenient:
+            _drop(path, "not a string")
+            return ""
+        raise SchemaError(f"{path} must be a string")
+    cleaned = value.strip()
+    if len(cleaned) > 80:
+        if lenient:
+            _drop(path, "too long")
+            return cleaned[:80].rstrip()
+        raise SchemaError(f"{path} must be at most 80 characters")
+    return cleaned
+
+
 def _edition_story(value: Any, path: str, *, lenient: bool = False) -> Story:
-    obj = _object(value, path, _STORY_KEYS | {"reactions", "context", "context_source"})
+    if not isinstance(value, dict):
+        raise SchemaError(f"{path} must be an object")
+    allowed = _STORY_KEYS | {"reactions", "context", "context_source", "item_id"}
+    missing = (_STORY_KEYS | {"reactions", "context", "context_source"}) - value.keys()
+    extra = value.keys() - allowed
+    if missing:
+        raise SchemaError(f"{path} is missing: {', '.join(sorted(missing))}")
+    if extra:
+        raise SchemaError(f"{path} has unexpected fields: {', '.join(sorted(extra))}")
+    obj = value
     context, context_source = _context_pair(obj, path, lenient=lenient)
     if lenient:
         reactions = _lenient_text(obj.get("reactions", ""), f"{path}.reactions", maximum=300)
+        item_id = _edition_item_id(obj.get("item_id", ""), f"{path}.item_id", lenient=True)
     else:
         reactions = _optional_text(obj["reactions"], f"{path}.reactions", maximum=300)
+        raw_id = obj.get("item_id", "")
+        item_id = _edition_item_id(raw_id, f"{path}.item_id", lenient=False)
     return _story_fields(
         obj,
         path,
         reactions=reactions,
         context=context,
         context_source=context_source,
+        item_id=item_id,
         allow_empty_url=True,
     )
 
@@ -359,6 +389,92 @@ def _event(value: Any, path: str) -> Event:
     )
 
 
+def _parse_fact_line(
+    value: Any, path: str, *, lenient: bool
+) -> tuple[str, str] | None:
+    """Accept a plain string or ``{text, item_id}``. item_id may be empty."""
+
+    if isinstance(value, str):
+        cleaned = value.strip()
+        if not cleaned or len(cleaned) > 120:
+            if lenient:
+                _drop(path, "not a short line")
+                return None
+            raise SchemaError(f"{path} must be a short string or fact object")
+        return cleaned, ""
+    if isinstance(value, dict):
+        allowed = {"text", "item_id"}
+        extra = value.keys() - allowed
+        if extra:
+            if not lenient:
+                raise SchemaError(
+                    f"{path} has unexpected fields: {', '.join(sorted(extra))}"
+                )
+            _drop(path, "unexpected fields")
+            return None
+        if "text" not in value:
+            if lenient:
+                _drop(path, "missing text")
+                return None
+            raise SchemaError(f"{path} is missing: text")
+        text = value["text"]
+        if not isinstance(text, str) or not text.strip() or len(text.strip()) > 120:
+            if lenient:
+                _drop(path, "not a short line")
+                return None
+            raise SchemaError(f"{path}.text must be a short string")
+        item_id = value.get("item_id", "")
+        if not isinstance(item_id, str):
+            if lenient:
+                _drop(f"{path}.item_id", "not a string")
+                item_id = ""
+            else:
+                raise SchemaError(f"{path}.item_id must be a string")
+        item_id = item_id.strip()
+        if len(item_id) > 80:
+            if lenient:
+                _drop(f"{path}.item_id", "too long")
+                item_id = item_id[:80].rstrip()
+            else:
+                raise SchemaError(f"{path}.item_id must be at most 80 characters")
+        return text.strip(), item_id
+    if lenient:
+        _drop(path, "not a short line")
+        return None
+    raise SchemaError(f"{path} must be a short string or fact object")
+
+
+def _parse_facts(
+    raw_facts: list[Any], *, fact_count: int, lenient: bool
+) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    if lenient:
+        kept_lines: list[str] = []
+        kept_ids: list[str] = []
+        for index, line in enumerate(raw_facts):
+            if len(kept_lines) >= fact_count:
+                _drop("brief.facts", "extra lines")
+                break
+            parsed = _parse_fact_line(line, f"brief.facts[{index}]", lenient=True)
+            if parsed is None:
+                continue
+            text, item_id = parsed
+            kept_lines.append(text)
+            kept_ids.append(item_id)
+        return tuple(kept_lines), tuple(kept_ids)
+    if not 1 <= len(raw_facts) <= fact_count:
+        raise SchemaError(f"brief.facts must contain 1 to {fact_count} items")
+    lines: list[str] = []
+    ids: list[str] = []
+    for index, line in enumerate(raw_facts):
+        parsed = _parse_fact_line(line, f"brief.facts[{index}]", lenient=False)
+        if parsed is None:
+            raise SchemaError(f"brief.facts[{index}] must be a short string or fact object")
+        text, item_id = parsed
+        lines.append(text)
+        ids.append(item_id)
+    return tuple(lines), tuple(ids)
+
+
 def _model_note(value: Any, path: str) -> ModelNote | None:
     """A note with a bad URL is kept unsourced so the caller can drop it."""
 
@@ -428,24 +544,9 @@ def parse_edition(
     raw_facts = obj["facts"]
     if not isinstance(raw_facts, list):
         raise SchemaError("brief.facts must be an array")
-    if lenient:
-        kept_facts: list[str] = []
-        for index, line in enumerate(raw_facts):
-            if len(kept_facts) >= fact_count:
-                _drop("brief.facts", "extra lines")
-                break
-            if not isinstance(line, str) or not line.strip() or len(line.strip()) > 120:
-                _drop(f"brief.facts[{index}]", "not a short line")
-                continue
-            kept_facts.append(line.strip())
-        top_lines = tuple(kept_facts)
-    else:
-        if not 1 <= len(raw_facts) <= fact_count:
-            raise SchemaError(f"brief.facts must contain 1 to {fact_count} items")
-        top_lines = tuple(
-            _text(line, f"brief.facts[{index}]", maximum=120)
-            for index, line in enumerate(raw_facts)
-        )
+    top_lines, fact_item_ids = _parse_facts(
+        raw_facts, fact_count=fact_count, lenient=lenient
+    )
 
     raw_sections = obj["sections"]
     if not isinstance(raw_sections, list):
@@ -539,6 +640,7 @@ def parse_edition(
         events=events,
         public_demo=False,
         model_notes=model_notes,
+        fact_item_ids=fact_item_ids,
     )
 
 
@@ -583,6 +685,16 @@ _CONTEXT_SOURCE_RULE = (
 )
 
 
+_ITEM_ID_RULE = (
+    "Copy the input item id (such as m1-l1) for the newsletter item this card "
+    "was built from. Every field on the card must come from that same item."
+)
+_FACT_ITEM_RULE = (
+    "Copy the input item id of the story this line is about. "
+    "The line must describe that same item."
+)
+
+
 def _edition_story_schema() -> dict[str, Any]:
     properties = {key: dict(value) for key, value in _STORY_SCHEMA["properties"].items()}
     properties["title"]["description"] = _HEADLINE_RULE
@@ -596,11 +708,18 @@ def _edition_story_schema() -> dict[str, Any]:
         "maxLength": 500,
         "description": _CONTEXT_SOURCE_RULE,
     }
+    properties["item_id"] = {
+        "type": "string",
+        "maxLength": 80,
+        "description": _ITEM_ID_RULE,
+    }
     return {
         "type": "object",
         "additionalProperties": False,
         "properties": properties,
-        "required": sorted(_STORY_KEYS | {"reactions", "context", "context_source"}),
+        "required": sorted(
+            _STORY_KEYS | {"reactions", "context", "context_source", "item_id"}
+        ),
     }
 
 
@@ -634,12 +753,25 @@ def build_edition_schema(
             "description": (
                 "At most fact_count lines, scaled to the items. "
                 "At most 2 when the input is one story or one source. "
-                "Do not restate one story as several lines."
+                "Do not restate one story as several lines. "
+                "Each entry is an object with text and the item_id of that story."
             ),
             "items": {
-                "type": "string",
-                "maxLength": 120,
-                "description": _HEADLINE_RULE,
+                "type": "object",
+                "additionalProperties": False,
+                "properties": {
+                    "text": {
+                        "type": "string",
+                        "maxLength": 120,
+                        "description": _HEADLINE_RULE,
+                    },
+                    "item_id": {
+                        "type": "string",
+                        "maxLength": 80,
+                        "description": _FACT_ITEM_RULE,
+                    },
+                },
+                "required": ["text", "item_id"],
             },
         },
         "lead_story": story,

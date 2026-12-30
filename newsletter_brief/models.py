@@ -38,6 +38,9 @@ class Story:
     reactions: str = ""
     context: str = ""
     context_source: str = ""
+    # Input NewsletterItem.item_id this card was built from. Empty on the
+    # public demo path, which has no live mailbox ids.
+    item_id: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -138,3 +141,6 @@ class Brief:
     model_notes: tuple[ModelNote, ...] = ()
     pulse: tuple[PulseItem, ...] = ()
     luma_events: tuple[LumaEvent, ...] = ()
+    # Parallel to top_lines: the input item id each 30-second line came from.
+    # Empty strings mean the model did not bind that line (legacy or demo).
+    fact_item_ids: tuple[str, ...] = ()
