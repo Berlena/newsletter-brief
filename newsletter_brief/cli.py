@@ -20,6 +20,8 @@ from newsletter_brief.secrets import (
     LLM_API_ENV,
     MAILBOX_ACCOUNT,
     MAILBOX_ENV,
+    REDDIT_CLIENT_ID_ENV,
+    REDDIT_CLIENT_SECRET_ENV,
     RESEND_ENV,
     SecretError,
     redact,
@@ -118,7 +120,14 @@ def _parser() -> argparse.ArgumentParser:
 
 
 def _secret_names() -> tuple[str, ...]:
-    return (LLM_API_ENV, LEGACY_API_ENV, MAILBOX_ENV, RESEND_ENV)
+    return (
+        LLM_API_ENV,
+        LEGACY_API_ENV,
+        MAILBOX_ENV,
+        RESEND_ENV,
+        REDDIT_CLIENT_ID_ENV,
+        REDDIT_CLIENT_SECRET_ENV,
+    )
 
 
 def _demo(args: argparse.Namespace) -> int:
