@@ -39,10 +39,9 @@ class ConfigTests(unittest.TestCase):
         self.assertTrue(config.luma.enabled)
         self.assertTrue(config.luma.berlin_only)
         self.assertFalse(config.pulse.enabled)
-        self.assertEqual(
-            ("berlin", "startups", "technology", "programming"),
-            config.pulse.subreddits,
-        )
+        self.assertEqual(("LocalLLaMA", "MachineLearning"), config.pulse.subreddits)
+        self.assertEqual(3, config.pulse.hn_limit)
+        self.assertEqual(0, config.pulse.min_score)
         self.assertEqual(0, config.max_messages)
         self.assertEqual(0, config.max_chars_per_message)
         self.assertEqual(0, config.max_total_chars)

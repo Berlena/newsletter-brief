@@ -313,6 +313,7 @@ def _run(
             hn_limit=config.pulse.hn_limit,
             subreddits=config.pulse.subreddits,
             per_subreddit=config.pulse.per_subreddit,
+            min_score=config.pulse.min_score,
             timeout=config.pulse.timeout_seconds,
             get=pulse_get,
         )

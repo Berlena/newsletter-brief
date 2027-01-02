@@ -205,13 +205,16 @@ enabled = true
 berlin_only = true
 
 # Hacker News and Reddit. Off until you turn it on. A source that is down
-# is skipped; the rest of the brief still writes.
+# is skipped; the rest of the brief still writes. Links go to the discussion
+# page. min_score drops quieter Reddit posts (RSS fallback is skipped when
+# min_score is above zero, because RSS has no scores).
 # [pulse]
 # enabled = true
 # hn = true
-# hn_limit = 4
-# subreddits = ["berlin", "startups", "technology", "programming"]
+# hn_limit = 3
+# subreddits = ["LocalLLaMA", "MachineLearning"]
 # per_subreddit = 2
+# min_score = 25
 # timeout_seconds = 8
 
 [limits]

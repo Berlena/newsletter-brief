@@ -260,15 +260,16 @@ enabled = true
 berlin_only = true
 ```
 
-`[pulse]` fetches Hacker News and Reddit. It is off until `enabled` is true. If one of those sites is down, that source is skipped and the brief still writes.
+`[pulse]` fetches Hacker News and Reddit into a compact strip. It is off until `enabled` is true. If one of those sites is down, that source is skipped and the brief still writes. Each row links to the discussion page (HN item or Reddit comments), not the outbound article. Titles stay verbatim and never go through the model. `min_score` drops quieter Reddit posts; when it is above zero and Reddit JSON is blocked, the RSS fallback is skipped because RSS has no scores.
 
 ```toml
 [pulse]
 enabled = true
 hn = true
-hn_limit = 4
-subreddits = ["berlin", "startups", "technology", "programming"]
+hn_limit = 3
+subreddits = ["LocalLLaMA", "MachineLearning"]
 per_subreddit = 2
+min_score = 25
 timeout_seconds = 8
 ```
 

@@ -18,6 +18,44 @@ from newsletter_brief.presentation import (
     section_anchor,
 )
 
+_EXAMPLE_PULSE = (
+    PulseItem(
+        source="Hacker News",
+        title="Ask HN: what did you automate this year that actually stuck?",
+        url="https://news.ycombinator.com/item?id=1",
+        points=412,
+        comments=238,
+    ),
+    PulseItem(
+        source="Hacker News",
+        title="A small SQLite trick that cut overnight jobs in half",
+        url="https://news.ycombinator.com/item?id=2",
+        points=186,
+        comments=54,
+    ),
+    PulseItem(
+        source="Hacker News",
+        title="Show HN: a tiny dashboard for local model evals",
+        url="https://news.ycombinator.com/item?id=3",
+        points=97,
+        comments=31,
+    ),
+    PulseItem(
+        source="r/LocalLLaMA",
+        title="Which 7B model is still worth running on a 16GB laptop?",
+        url="https://www.reddit.com/r/LocalLLaMA/comments/example/laptop/",
+        points=220,
+        comments=84,
+    ),
+    PulseItem(
+        source="r/MachineLearning",
+        title="Paper discussion: cheaper long-context without a bigger window",
+        url="https://www.reddit.com/r/MachineLearning/comments/example/context/",
+        points=140,
+        comments=42,
+    ),
+)
+
 _EXAMPLE_FIGURES = (
     Figure(
         figure_id="eur-usd",
@@ -1035,7 +1073,7 @@ def _pulse(items: tuple[PulseItem, ...]) -> str:
         )
     return (
         '<section class="mod" id="pulse" data-accent="pulse" style="--c:var(--pulse);--cs:var(--pulse-s)">'
-        f'<div class="sec-head">{_icon("pulse")}<h2>HN &amp; Reddit pulse</h2>'
+        f'<div class="sec-head">{_icon("pulse")}<h2>HN &amp; Reddit</h2>'
         '<span class="right"><span class="tag">Threads</span></span></div>'
         f'<ul class="pulse">{"".join(rows)}</ul>'
         "</section>"
@@ -1096,7 +1134,7 @@ def render_html(
     figure_note = "Example figures for the preview, not live quotes." if demo else ""
     markets = _markets(figures, figure_note)
     models = _models(brief.model_releases)
-    pulse = _pulse(brief.pulse)
+    pulse = _pulse(_EXAMPLE_PULSE if demo else brief.pulse)
     luma = "" if demo else _luma(brief.luma_events)
     left = f"{markets}{models}"
     right = f"{pulse}{luma}"

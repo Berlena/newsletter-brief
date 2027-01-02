@@ -138,9 +138,10 @@ class LumaConfig:
 class PulseConfig:
     enabled: bool = False
     hn: bool = True
-    hn_limit: int = 4
-    subreddits: tuple[str, ...] = ("berlin", "startups", "technology", "programming")
+    hn_limit: int = 3
+    subreddits: tuple[str, ...] = ("LocalLLaMA", "MachineLearning")
     per_subreddit: int = 2
+    min_score: int = 0
     timeout_seconds: int = 8
 
 
@@ -972,10 +973,18 @@ def _pulse(value: Any) -> PulseConfig:
         return PulseConfig()
     if not isinstance(value, dict):
         raise ConfigError("pulse must be a table")
-    extra = set(value) - {"enabled", "hn", "hn_limit", "subreddits", "per_subreddit", "timeout_seconds"}
+    extra = set(value) - {
+        "enabled",
+        "hn",
+        "hn_limit",
+        "subreddits",
+        "per_subreddit",
+        "min_score",
+        "timeout_seconds",
+    }
     if extra:
         raise ConfigError("unknown fields in pulse: " + ", ".join(sorted(extra)))
-    names = value.get("subreddits", ["berlin", "startups", "technology", "programming"])
+    names = value.get("subreddits", ["LocalLLaMA", "MachineLearning"])
     if not isinstance(names, list):
         raise ConfigError("pulse.subreddits must be a list")
     if len(names) > 8:
@@ -989,11 +998,12 @@ def _pulse(value: Any) -> PulseConfig:
     return PulseConfig(
         enabled=_flag(value.get("enabled", False), "pulse.enabled"),
         hn=_flag(value.get("hn", True), "pulse.hn"),
-        hn_limit=_whole(value.get("hn_limit", 4), "pulse.hn_limit", minimum=0, maximum=20),
+        hn_limit=_whole(value.get("hn_limit", 3), "pulse.hn_limit", minimum=0, maximum=20),
         subreddits=tuple(cleaned),
         per_subreddit=_whole(
             value.get("per_subreddit", 2), "pulse.per_subreddit", minimum=0, maximum=10
         ),
+        min_score=_whole(value.get("min_score", 0), "pulse.min_score", minimum=0, maximum=10000),
         timeout_seconds=_whole(
             value.get("timeout_seconds", 8), "pulse.timeout_seconds", minimum=2, maximum=30
         ),

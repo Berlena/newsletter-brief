@@ -1051,10 +1051,14 @@ def _story_body(story: Story) -> str:
     return "".join(parts)
 
 
+def _pulse_reddit(source: str) -> bool:
+    folded = source.casefold()
+    return folded.startswith("r/") or "reddit" in folded
+
+
 def _pulse_title(items: tuple[PulseItem, ...]) -> str:
-    sources = {item.source.casefold() for item in items}
-    reddit = any("reddit" in source for source in sources)
-    hn = any("hacker" in source for source in sources)
+    reddit = any(_pulse_reddit(item.source) for item in items)
+    hn = any("hacker" in item.source.casefold() for item in items)
     if reddit and hn:
         return "HN & Reddit"
     if reddit:
@@ -1105,8 +1109,6 @@ def _topic_cards(brief: Brief, *, demo: bool) -> list[tuple[str, str, str, str]]
     longer = _worth(brief.sections, brief.lead_story)
     if longer:
         cards.append(("read", "Worth a read", "#d49a6a", longer))
-    if not demo and brief.pulse:
-        cards.append(_pulse_card(brief))
     return [(anchor, title, accent, html) for anchor, title, accent, html in cards]
 
 
@@ -1144,35 +1146,87 @@ def _berlin_card(brief: Brief) -> tuple[str, str, str, str]:
     return ("berlin", "What's on Berlin", _TOPIC["ber"][2], html)
 
 
-def _pulse_card(brief: Brief) -> tuple[str, str, str, str]:
-    title = _pulse_title(brief.pulse)
-    blocks = []
-    for item in brief.pulse:
+def _pulse_stats(item: PulseItem) -> str:
+    bits: list[str] = []
+    if item.points:
+        unit = "pt" if item.points == 1 else "pts"
+        bits.append(escape(f"{item.points} {unit}"))
+    if item.comments:
+        unit = "cmt" if item.comments == 1 else "cmts"
+        bits.append(escape(f"{item.comments} {unit}"))
+    if not bits:
+        return ""
+    return f'<span class="gp-val">{" · ".join(bits)}</span>'
+
+
+def _pulse_strip(items: tuple[PulseItem, ...]) -> str:
+    """Compact Numbers-style strip. Discussion links only; no fold card."""
+
+    if not items:
+        return ""
+    title = _pulse_title(items)
+    rows = []
+    for index, item in enumerate(items):
         source = "HN" if item.source.casefold() == "hacker news" else item.source
-        bits: list[str] = []
+        small = ""
         if source:
-            bits.append(_linked_source(source, item.url))
-        if item.points:
-            unit = "point" if item.points == 1 else "points"
-            bits.append(escape(f"{item.points} {unit}"))
-        if item.comments:
-            unit = "comment" if item.comments == 1 else "comments"
-            bits.append(escape(f"{item.comments} {unit}"))
-        heading = _p(
-            _link(item.url, item.title, ink=False, size="15.5px", weight="500"),
-            "gp-pulse",
+            small = "&nbsp;" + _chip(source, _TOPIC["pulse"][1])
+        pad = "gp-numline" if index else "gp-numpad"
+        label = (
+            f'<a class="gp-link gp-num" href="{escape(item.url, quote=True)}" '
+            f'rel="noopener noreferrer">{escape(item.title)}</a>{small}'
         )
-        blocks.append(
-            _story_bits(heading, "", "", meta_html=" · ".join(bit for bit in bits if bit))
+        rows.append(
+            _tr(
+                _CARD,
+                _td(_CARD, label, css=pad)
+                + _td(
+                    _CARD,
+                    _pulse_stats(item),
+                    align="right",
+                    css=f"gp-right gp-nowrap {pad}",
+                ),
+            )
         )
-    html = _fold_card(
-        "pulse",
-        title,
-        _join_blocks(blocks),
-        icon="chat",
-        count=_count_label(len(brief.pulse), "story"),
+    head = (
+        '<div class="gp-numhead">'
+        + _table(
+            _CARD,
+            _tr(
+                _CARD,
+                _td(
+                    _CARD,
+                    _icon("pulse"),
+                    width="30",
+                    valign="middle",
+                    css="gp-mid gp-iconcell",
+                )
+                + _td(
+                    _CARD,
+                    f'<span id="pulse" class="gp-font gp-title">{escape(title)}</span>',
+                    valign="middle",
+                    css="gp-mid gp-nowrap",
+                )
+                + _td(
+                    _CARD,
+                    _chip("Threads", _TOPIC["pulse"][1]),
+                    align="right",
+                    valign="middle",
+                    css="gp-mid gp-right gp-tagcell",
+                ),
+            ),
+        )
+        + "</div>"
     )
-    return ("pulse", title, _TOPIC["pulse"][2], html)
+    body = head + _table(_CARD, "".join(rows)) + _gap(14)
+    return _pad_card(
+        _table(
+            _CARD,
+            _tr(_CARD, _td(_CARD, body)),
+            css="gp-card",
+            extra=f"max-width:560px;border:1px solid {_LINE};border-radius:18px;",
+        )
+    )
 
 
 def _story_bits(title_html: str, body: str, meta: str, meta_html: str = "") -> str:
@@ -1451,6 +1505,7 @@ def render_email(
     figure_note = "Example figures, not a live price." if demo else ""
     takeaways = _takeaways(brief)
     numbers = _numbers(figures, figure_note)
+    pulse = "" if demo else _pulse_strip(brief.pulse)
     topics = _topic_cards(brief, demo=demo)
     chips: list[tuple[str, str]] = []
     if takeaways:
@@ -1458,6 +1513,8 @@ def render_email(
     chips.append(("Big story", "#7c93c3"))
     if numbers:
         chips.append(("Numbers", "#5b9ea5"))
+    if pulse:
+        chips.append((_pulse_title(brief.pulse), _TOPIC["pulse"][2]))
     for _anchor, title, accent, _html in topics:
         chips.append((title, accent))
     blocks = [
@@ -1471,6 +1528,8 @@ def render_email(
     ordered.append(_big(brief))
     if numbers:
         ordered.append(numbers)
+    if pulse:
+        ordered.append(pulse)
     for _anchor, _title, _accent, html in topics:
         ordered.append(html)
     for index, block in enumerate(ordered):
