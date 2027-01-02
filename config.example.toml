@@ -207,7 +207,9 @@ berlin_only = true
 # Hacker News and Reddit. Off until you turn it on. A source that is down
 # is skipped; the rest of the brief still writes. Links go to the discussion
 # page. min_score drops quieter Reddit posts (RSS fallback is skipped when
-# min_score is above zero, because RSS has no scores).
+# min_score is above zero, because RSS has no scores). HN falls back from
+# Algolia to Firebase when needed. For Reddit from GitHub Actions, set
+# REDDIT_CLIENT_ID and REDDIT_CLIENT_SECRET (script app, client credentials).
 # [pulse]
 # enabled = true
 # hn = true

@@ -60,7 +60,7 @@ class PulseTests(unittest.TestCase):
                 return json.dumps(REDDIT).encode()
             raise HttpError("offline")
 
-        items = fetch_pulse(
+        items, notes = fetch_pulse(
             hn=True,
             hn_limit=2,
             subreddits=("LocalLLaMA",),
@@ -85,16 +85,19 @@ class PulseTests(unittest.TestCase):
             "https://www.reddit.com/r/LocalLLaMA/comments/abc/desks/",
             items[2].url,
         )
+        self.assertTrue(any(note.startswith("pulse: 2 hn, 1 reddit") for note in notes))
 
     def test_min_score_skips_quiet_reddit_posts(self) -> None:
         def get(url: str) -> bytes:
             if "algolia" in url:
                 return json.dumps({"hits": []}).encode()
+            if "firebaseio.com/v0/topstories" in url:
+                return json.dumps([]).encode()
             if "LocalLLaMA/hot.json" in url:
                 return json.dumps(REDDIT).encode()
             raise HttpError("offline")
 
-        items = fetch_pulse(
+        items, _notes = fetch_pulse(
             hn=False,
             subreddits=("LocalLLaMA",),
             per_subreddit=2,
@@ -111,7 +114,7 @@ class PulseTests(unittest.TestCase):
                 return json.dumps(HN).encode()
             raise HttpError("rate limited")
 
-        items = fetch_pulse(
+        items, notes = fetch_pulse(
             hn=True,
             hn_limit=1,
             subreddits=("LocalLLaMA", "MachineLearning"),
@@ -122,6 +125,7 @@ class PulseTests(unittest.TestCase):
         )
         self.assertEqual(1, len(items))
         self.assertEqual("Hacker News", items[0].source)
+        self.assertTrue(any("json blocked" in note for note in notes))
 
     def test_min_score_skips_rss_when_json_is_down(self) -> None:
         def get(url: str) -> bytes:
@@ -136,7 +140,7 @@ class PulseTests(unittest.TestCase):
                 )
             raise HttpError("offline")
 
-        items = fetch_pulse(
+        items, notes = fetch_pulse(
             hn=False,
             subreddits=("LocalLLaMA",),
             per_subreddit=1,
@@ -145,6 +149,64 @@ class PulseTests(unittest.TestCase):
             get=get,
         )
         self.assertEqual((), items)
+        self.assertTrue(any("skipped rss" in note for note in notes))
+
+    def test_firebase_fallback_when_algolia_is_down(self) -> None:
+        def get(url: str) -> bytes:
+            if "algolia" in url:
+                raise HttpError("algolia blocked")
+            if "firebaseio.com/v0/topstories" in url:
+                return json.dumps([101, 102]).encode()
+            if "firebaseio.com/v0/item/101" in url:
+                return json.dumps(
+                    {
+                        "id": 101,
+                        "type": "story",
+                        "title": "Firebase HN story",
+                        "score": 333,
+                        "descendants": 44,
+                    }
+                ).encode()
+            if "firebaseio.com/v0/item/102" in url:
+                return json.dumps({"id": 102, "type": "comment", "text": "nope"}).encode()
+            raise HttpError("offline")
+
+        items, notes = fetch_pulse(
+            hn=True,
+            hn_limit=2,
+            subreddits=(),
+            per_subreddit=0,
+            timeout=2,
+            get=get,
+        )
+        self.assertEqual(1, len(items))
+        self.assertEqual("Firebase HN story", items[0].title)
+        self.assertEqual(333, items[0].points)
+        self.assertEqual(44, items[0].comments)
+        self.assertEqual("https://news.ycombinator.com/item?id=101", items[0].url)
+        self.assertTrue(any("firebase hn" in note for note in notes))
+
+    def test_reddit_oauth_path_uses_discussion_links(self) -> None:
+        def get(url: str) -> bytes:
+            if "oauth.reddit.com/r/LocalLLaMA/top" in url:
+                return json.dumps(REDDIT).encode()
+            raise HttpError(f"unexpected {url}")
+
+        items, notes = fetch_pulse(
+            hn=False,
+            subreddits=("LocalLLaMA",),
+            per_subreddit=1,
+            min_score=25,
+            timeout=2,
+            get=get,
+            reddit_oauth_token="test-token",
+        )
+        self.assertEqual(1, len(items))
+        self.assertEqual(
+            "https://www.reddit.com/r/LocalLLaMA/comments/abc/desks/",
+            items[0].url,
+        )
+        self.assertTrue(any(note.endswith("0 hn, 1 reddit") for note in notes))
 
 
 if __name__ == "__main__":

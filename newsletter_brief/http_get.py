@@ -43,6 +43,8 @@ def read_https(
     max_bytes: int,
     accept: str,
     get: Getter | None = None,
+    user_agent: str = "newsletter-brief",
+    extra_headers: dict[str, str] | None = None,
 ) -> bytes:
     """Read one https document. A test may pass ``get`` and skip the network."""
 
@@ -60,9 +62,14 @@ def read_https(
             raise HttpError("response is too large")
         return bytes(data)
 
+    headers = {"User-Agent": user_agent or "newsletter-brief", "Accept": accept}
+    if extra_headers:
+        for key, value in extra_headers.items():
+            if key and value:
+                headers[key] = value
     request = urllib.request.Request(
         target,
-        headers={"User-Agent": "newsletter-brief", "Accept": accept},
+        headers=headers,
         method="GET",
     )
     opener = urllib.request.build_opener(_HttpsRedirect)

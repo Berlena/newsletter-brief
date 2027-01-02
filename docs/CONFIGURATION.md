@@ -262,6 +262,8 @@ berlin_only = true
 
 `[pulse]` fetches Hacker News and Reddit into a compact strip. It is off until `enabled` is true. If one of those sites is down, that source is skipped and the brief still writes. Each row links to the discussion page (HN item or Reddit comments), not the outbound article. Titles stay verbatim and never go through the model. `min_score` drops quieter Reddit posts; when it is above zero and Reddit JSON is blocked, the RSS fallback is skipped because RSS has no scores.
 
+Hacker News uses Algolia first and falls back to the public Firebase feed when Algolia is empty or unreachable. Reddit from cloud hosts (including GitHub Actions) usually needs a free script-app OAuth pair in `REDDIT_CLIENT_ID` and `REDDIT_CLIENT_SECRET`; without those, anonymous JSON/RSS is tried and often blocked. Status lines print to stderr so CI logs show how many threads landed.
+
 ```toml
 [pulse]
 enabled = true

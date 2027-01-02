@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import os
 import sys
 from dataclasses import replace
 from datetime import datetime, timezone
@@ -39,6 +40,8 @@ from newsletter_brief.renderer import render_html
 from newsletter_brief.secrets import (
     MAILBOX_ACCOUNT,
     MAILBOX_ENV,
+    REDDIT_CLIENT_ID_ENV,
+    REDDIT_CLIENT_SECRET_ENV,
     RESEND_ACCOUNT,
     RESEND_ENV,
     read_secret,
@@ -308,7 +311,11 @@ def _run(
     luma_events = _luma_events(config, collected.luma_events, raw_items)
     pulse = ()
     if config.pulse.enabled:
-        pulse = fetch_pulse(
+        for env_name in (REDDIT_CLIENT_ID_ENV, REDDIT_CLIENT_SECRET_ENV):
+            value = os.environ.get(env_name, "").strip()
+            if value:
+                secrets.append(value)
+        pulse, pulse_notes = fetch_pulse(
             hn=config.pulse.hn,
             hn_limit=config.pulse.hn_limit,
             subreddits=config.pulse.subreddits,
@@ -317,6 +324,9 @@ def _run(
             timeout=config.pulse.timeout_seconds,
             get=pulse_get,
         )
+        for line in pulse_notes:
+            note(line)
+            print(redact(line, secrets), file=sys.stderr)
 
     figures = fetch_figures(config.figures, get=figure_get) if config.figures else ()
     mania = config.model_mania
